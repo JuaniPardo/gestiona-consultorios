@@ -1,0 +1,337 @@
+import { Alert, Anchor, Button, Group, NativeSelect, Text, Textarea } from '@mantine/core'
+import { notifications } from '@mantine/notifications'
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { useOrganization } from '@/core/auth/SessionProvider'
+import { isApiError } from '@/core/http/client'
+import { addMinutes, formatLongDate, formatRelativeDate, localDateOf, localTimeOf, minutesBetween, toInstant, type LocalDate } from '@/core/time'
+import { formatPhone } from '@/core/text'
+import { useServices } from '@/modules/catalog/service'
+import { PatientForm } from '@/modules/patients/components/PatientForm'
+import { patientFromQuery } from '@/modules/patients/components/PatientMatches'
+import { PatientSelector, type PatientRef } from '@/modules/patients/components/PatientSelector'
+import { Sheet, SheetFooter } from '@/shared/Sheet'
+import { interpretText } from '../domain/interpret'
+import { appointmentTitle, CONFIRMATION_LABELS, CONTACT_LABELS, missingLabel, SYNC_LABELS } from '../domain/labels'
+import type { AppointmentPatch } from '../schemas'
+import { useUpdateAppointment } from '../service'
+import type { AppointmentView } from '../types'
+import classes from './AppointmentSheet.module.css'
+import { SaveIssue } from './SaveIssue'
+import { SlotPicker, type SlotValue } from './SlotPicker'
+
+interface AppointmentSheetProps {
+  /** Turno a mostrar; `null` cierra el panel. */
+  appointment: AppointmentView | null
+  onClose: () => void
+  /** Para seguir al turno hasta su nuevo día. */
+  onMoved?: (date: LocalDate) => void
+}
+
+/** Ver, mover, completar o cancelar un turno desde cualquier pantalla. */
+export function AppointmentSheet({ appointment, onClose, onMoved }: AppointmentSheetProps) {
+  // Conserva el contenido mientras el panel se cierra.
+  const [shown, setShown] = useState(appointment)
+  if (appointment && appointment !== shown) setShown(appointment)
+  return (
+    <Sheet opened={appointment !== null} onClose={onClose} title={shown ? appointmentTitle(shown) : ''}>
+      {shown && <Content key={shown.id} initial={shown} onClose={onClose} onMoved={onMoved} />}
+    </Sheet>
+  )
+}
+
+type Mode = 'view' | 'move' | 'edit' | 'new-patient' | 'cancel'
+
+function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onClose: () => void; onMoved?: (date: LocalDate) => void }) {
+  const { organization, can } = useOrganization()
+  const tz = organization.timezone
+  const { data: services = [] } = useServices()
+  const update = useUpdateAppointment()
+  const [current, setCurrent] = useState(initial)
+  const [mode, setMode] = useState<Mode>('view')
+  const [slot, setSlot] = useState<SlotValue>(() => ({
+    date: localDateOf(initial.start, tz), time: localTimeOf(initial.start, tz), durationMin: minutesBetween(initial.start, initial.end),
+  }))
+  const interpretation = interpretText(initial.originalText, services)
+  const [patient, setPatient] = useState<PatientRef | null>(initial.patient ?? null)
+  const [serviceId, setServiceId] = useState(initial.serviceId ?? '')
+  const [note, setNote] = useState(initial.administrativeNote ?? '')
+  const [query, setQuery] = useState('')
+
+  const canWrite = can('appointments.write')
+  const date = localDateOf(current.start, tz)
+  const go = (next: Mode) => {
+    update.reset()
+    setMode(next)
+  }
+
+  const save = (patch: Omit<AppointmentPatch, 'version'>, onSaved: (saved: AppointmentView) => void) =>
+    update.mutate(
+      { id: current.id, patch: { ...patch, version: current.version } },
+      {
+        onSuccess: (saved) => {
+          setCurrent(saved)
+          onSaved(saved)
+        },
+        onError: (error) => {
+          // Mostrar la versión vigente; la próxima vez se guarda sobre ella.
+          if (isApiError(error, 'version_mismatch')) setCurrent((error.details as { current: AppointmentView }).current)
+        },
+      },
+    )
+
+  const notifyMoved = (saved: AppointmentView, before: AppointmentView) => {
+    const id = `moved-${saved.id}`
+    notifications.show({
+      id,
+      color: 'success',
+      title: 'Turno movido',
+      autoClose: 10_000,
+      message: (
+        <Group justify="space-between">
+          <span>
+            {formatRelativeDate(localDateOf(saved.start, tz), tz)} a las {localTimeOf(saved.start, tz)}
+          </span>
+          <Button
+            variant="subtle"
+            size="compact-md"
+            onClick={async () => {
+              notifications.hide(id)
+              try {
+                const { start, end, confirmation } = before
+                await update.mutateAsync({ id: saved.id, patch: { version: saved.version, start, end, confirmation, acceptWarnings: true } })
+                onMoved?.(localDateOf(start, tz))
+              } catch (error) {
+                notifications.show({ color: 'danger', message: isApiError(error) ? `No se pudo deshacer. ${error.message}` : 'No se pudo deshacer' })
+              }
+            }}
+          >
+            Deshacer
+          </Button>
+        </Group>
+      ),
+    })
+  }
+
+  const move = (acceptWarnings = false) => {
+    if (!slot.time) return
+    const before = current
+    const start = toInstant(slot.date, slot.time, tz)
+    save({ start, end: addMinutes(start, slot.durationMin), acceptWarnings }, (saved) => {
+      onClose()
+      onMoved?.(localDateOf(saved.start, tz))
+      notifyMoved(saved, before)
+    })
+  }
+
+  const issue = (acceptLabel: string, onAccept: () => void) => (
+    <SaveIssue
+      error={update.error}
+      isPending={update.isPending}
+      acceptLabel={acceptLabel}
+      onAccept={onAccept}
+      onAlternative={(s) => {
+        update.reset()
+        setSlot((v) => ({ ...v, date: localDateOf(s.start, tz), time: localTimeOf(s.start, tz) }))
+      }}
+    />
+  )
+
+  if (mode === 'new-patient') {
+    return (
+      <PatientForm
+        initial={patientFromQuery(query)}
+        onCancel={() => go('edit')}
+        onDone={(created) => {
+          setPatient(created)
+          go('edit')
+        }}
+      />
+    )
+  }
+
+  if (mode === 'move') {
+    return (
+      <>
+        <Text c="dimmed">
+          Ahora está el {formatLongDate(date).toLowerCase()} a las {localTimeOf(current.start, tz)}.
+        </Text>
+        <SlotPicker
+          value={slot}
+          professionalId={current.professionalId}
+          excludeAppointmentId={current.id}
+          onChange={(next) => {
+            update.reset()
+            setSlot(next)
+          }}
+        />
+        {issue('Mover igual', () => move(true))}
+        <SheetFooter>
+          <Button size="lg" disabled={!slot.time} loading={update.isPending} onClick={() => move()}>
+            {slot.time ? `Mover a ${formatRelativeDate(slot.date, tz).toLowerCase()}, ${slot.time}` : 'Elegí un horario'}
+          </Button>
+          <Button variant="subtle" onClick={() => go('view')}>
+            Volver
+          </Button>
+        </SheetFooter>
+      </>
+    )
+  }
+
+  if (mode === 'edit') {
+    return (
+      <>
+        {current.originalText && <Text c="dimmed">Lo que se anotó: «{current.originalText}»</Text>}
+        <PatientSelector
+          key={patient?.id ?? 'none'}
+          value={patient}
+          onChange={setPatient}
+          initialQuery={interpretation.who}
+          onCreate={(q) => {
+            setQuery(q)
+            go('new-patient')
+          }}
+        />
+        <NativeSelect
+          label="Servicio"
+          description={!serviceId && interpretation.service ? `Por lo anotado, podría ser ${interpretation.service.name}` : undefined}
+          value={serviceId}
+          onChange={(e) => setServiceId(e.currentTarget.value)}
+          data={[{ value: '', label: 'Sin elegir' }, ...services.map((s) => ({ value: s.id, label: s.name }))]}
+        />
+        <Textarea
+          label="Observación administrativa"
+          description="La ve todo el equipo. No anotes datos clínicos."
+          autosize
+          minRows={2}
+          maxLength={500}
+          value={note}
+          onChange={(e) => setNote(e.currentTarget.value)}
+        />
+        {issue('Guardar igual', () => undefined)}
+        <SheetFooter>
+          <Button
+            size="lg"
+            loading={update.isPending}
+            onClick={() =>
+              save({ patientId: patient?.id ?? null, serviceId: serviceId || null, administrativeNote: note.trim() || null }, () => setMode('view'))
+            }
+          >
+            Guardar
+          </Button>
+          <Button variant="subtle" onClick={() => go('view')}>
+            Volver
+          </Button>
+        </SheetFooter>
+      </>
+    )
+  }
+
+  const cancelled = current.attention === 'cancelled'
+  const open = current.attention === 'scheduled'
+  const missing = missingLabel(current)
+  return (
+    <>
+      <dl className={classes.facts}>
+        <dt>Cuándo</dt>
+        <dd>
+          {formatLongDate(date)}, de {localTimeOf(current.start, tz)} a {localTimeOf(current.end, tz)}
+        </dd>
+        <dt>Servicio</dt>
+        <dd>{current.serviceName ?? 'Sin elegir'}</dd>
+        {current.patient?.phone && (
+          <>
+            <dt>Teléfono</dt>
+            <dd>{formatPhone(current.patient.phone)}</dd>
+          </>
+        )}
+        {current.contactPreference && (
+          <>
+            <dt>Contacto</dt>
+            <dd>{CONTACT_LABELS[current.contactPreference]}</dd>
+          </>
+        )}
+        <dt>Asistencia</dt>
+        <dd>{cancelled ? 'Cancelado' : CONFIRMATION_LABELS[current.confirmation]}</dd>
+        {current.administrativeNote && (
+          <>
+            <dt>Observación</dt>
+            <dd>{current.administrativeNote}</dd>
+          </>
+        )}
+        {current.originalText && (
+          <>
+            <dt>Lo anotado</dt>
+            <dd>«{current.originalText}»</dd>
+          </>
+        )}
+      </dl>
+
+      {current.patientId && can('patients.read') && (
+        <Anchor component={Link} to={`/o/${organization.slug}/pacientes/${current.patientId}`} className={classes.record}>
+          {can('clinical_records.read') ? 'Abrir historia' : 'Ver ficha'}
+        </Anchor>
+      )}
+      <Text size="sm" c="dimmed">
+        {SYNC_LABELS[current.sync]}
+      </Text>
+
+      {mode === 'cancel' && (
+        <Alert color="danger" title="¿Cancelar este turno?">
+          <Text size="sm" mb="sm">
+            El horario queda libre. El registro se conserva.
+          </Text>
+          <Group>
+            <Button
+              color="danger"
+              loading={update.isPending}
+              onClick={() =>
+                save({ attention: 'cancelled' }, () => {
+                  onClose()
+                  notifications.show({ message: 'Turno cancelado. El horario quedó libre.' })
+                })
+              }
+            >
+              Cancelar turno
+            </Button>
+            <Button variant="default" onClick={() => go('view')}>
+              No, conservarlo
+            </Button>
+          </Group>
+        </Alert>
+      )}
+      {issue('Seguir igual', () => undefined)}
+
+      {canWrite && open && mode !== 'cancel' && (
+        <SheetFooter>
+          {missing && (
+            <Button size="lg" onClick={() => go('edit')}>
+              Completar datos
+            </Button>
+          )}
+          <Group grow gap="sm">
+            <Button size="lg" variant={missing ? 'default' : 'filled'} onClick={() => go('move')}>
+              Mover
+            </Button>
+            {!missing && (
+              <Button size="lg" variant="default" onClick={() => go('edit')}>
+                Editar
+              </Button>
+            )}
+          </Group>
+          <Group grow gap="sm">
+            {current.confirmation !== 'confirmed' && (
+              <Button variant="subtle" px={0} loading={update.isPending} onClick={() => save({ confirmation: 'confirmed' }, () => undefined)}>
+                Marcar confirmado
+              </Button>
+            )}
+            <Button variant="subtle" color="danger" onClick={() => go('cancel')}>
+              Cancelar turno
+            </Button>
+          </Group>
+        </SheetFooter>
+      )}
+    </>
+  )
+}
+

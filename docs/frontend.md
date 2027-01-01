@@ -43,6 +43,16 @@ Diferencias conocidas: la demo usa `PATCH` para confirmación y atención, enví
 3. Si guarda datos nuevos, agregar las tablas en `mocks/db.ts` con una versión nueva de Dexie y subir `SEED_VERSION`.
 4. Sumar la ruta en `app/routes.tsx` y, si va en el menú, en `app/navigation.ts` con su permiso.
 
+## Piezas para reutilizar
+
+| Pieza | Uso |
+|---|---|
+| `useBooking().openBooking({ patient, date, time })` | Abrir la reserva rápida desde cualquier pantalla |
+| `AppointmentSheet` | Ver, mover, completar o cancelar un turno |
+| `PatientSelector`, `PatientForm` | Elegir, crear o editar una paciente |
+| `SlotPicker`, `SaveIssue` | Elegir horario y resolver conflictos al guardar |
+| `interpretText` | Separar «María Botox» en persona y servicio |
+
 ## Supuestos de la demo
 
 - Atención de lunes a viernes de 9:00 a 12:30 y de 14:30 a 19:00, y sábados de 9:00 a 13:00.

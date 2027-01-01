@@ -52,6 +52,16 @@
   text-decoration: none;
 }
 
+.book {
+  border: 0;
+  padding: 0;
+  background: none;
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--mantine-color-brand-6);
+  cursor: pointer;
+}
+
 .link[aria-current='page'] {
   color: var(--mantine-color-brand-6);
   font-weight: 600;
@@ -104,6 +114,18 @@
   .link[aria-current='page'] {
     color: var(--gc-nav-text);
     background: color-mix(in srgb, var(--gc-nav-text) 12%, transparent);
+  }
+
+  /* En la MacBook, «Agendar» encabeza el menú. */
+  .book {
+    order: -1;
+    font-weight: 600;
+    color: var(--gc-nav-text);
+    border: 1px solid color-mix(in srgb, var(--gc-nav-text) 40%, transparent);
+  }
+
+  .brand {
+    order: -2;
   }
 
   .link:focus-visible {

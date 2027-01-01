@@ -1,0 +1,11 @@
+.column {
+  max-width: 720px;
+}
+
+.notes {
+  margin-block: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 15px;
+}
