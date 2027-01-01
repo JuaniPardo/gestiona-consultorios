@@ -1,0 +1,732 @@
+openapi: 3.1.0
+info:
+  title: API de consultorios · agenda y pacientes
+  version: 0.1.0
+  description: >-
+    Contrato propuesto para el primer piloto. Las reglas comunes (sesión, errores,
+    versiones y reintentos) se explican en 03-api.md.
+  license: { name: MIT, identifier: MIT }
+servers:
+  - url: /api/v1
+security:
+  - session: []
+tags:
+  - { name: Sesión, description: Identidad y organizaciones propias }
+  - { name: Agenda, description: 'Disponibilidad, turnos y bloqueos' }
+  - { name: Pacientes, description: Ficha administrativa }
+  - { name: Catálogo, description: Profesionales y servicios }
+
+paths:
+  /me:
+    get:
+      tags: [Sesión]
+      operationId: getMe
+      summary: Usuario y organizaciones a las que pertenece
+      responses:
+        '200':
+          description: Con una sola organización la app entra directo.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /organizations/{organizationId}/availability:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
+    get:
+      tags: [Agenda]
+      operationId: getAvailability
+      summary: Horarios libres
+      description: >-
+        Permiso appointments.read. Consultar no reserva. Si no se pudo leer una fuente,
+        complete es false y la app debe avisarlo.
+      parameters:
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+        - { name: professionalId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: durationMinutes, in: query, required: true, schema: { type: integer, minimum: 5, maximum: 720 } }
+      responses:
+        '200':
+          description: Intervalos libres y advertencias
+          content: { application/json: { schema: { $ref: '#/components/schemas/Availability' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /organizations/{organizationId}/appointments:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
+    get:
+      tags: [Agenda]
+      operationId: listAppointments
+      summary: Turnos y bloqueos de un período
+      description: >-
+        Permiso appointments.read. Máximo 62 días. Para «Completar turnos»: completeness=basic,identified
+        e include=suggestions.
+      parameters:
+        - { $ref: '#/components/parameters/From' }
+        - { $ref: '#/components/parameters/To' }
+        - { name: professionalId, in: query, schema: { type: string, format: uuid } }
+        - name: completeness
+          in: query
+          explode: false
+          schema: { type: array, items: { $ref: '#/components/schemas/Completeness' } }
+        - { name: includeCancelled, in: query, schema: { type: boolean, default: false } }
+        - name: include
+          in: query
+          description: suggestions exige además appointments.reconcile.
+          schema: { type: string, enum: [suggestions] }
+      responses:
+        '200':
+          description: Ordenados por hora de inicio. Incluye los que se cruzan con el período.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, externalBusy]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Appointment' } }
+                  externalBusy: { type: array, items: { $ref: '#/components/schemas/ExternalBusy' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    post:
+      tags: [Agenda]
+      operationId: createAppointment
+      summary: Reservar o bloquear
+      description: >-
+        Permiso appointments.write. Sirve para la reserva rápida (horario y texto) y para el
+        formulario completo: crean el mismo tipo de turno.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewAppointment' }
+            examples:
+              rapida:
+                summary: Reserva rápida
+                value:
+                  professionalId: 0b0e7a52-6a0e-4a55-9d0b-0d8f0f7d1a01
+                  startsAt: '2027-01-06T15:30:00-04:00'
+                  endsAt: '2027-01-06T16:30:00-04:00'
+                  originalText: María Botox
+      responses:
+        '201':
+          description: Creado
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/Appointment' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/ScheduleConflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /organizations/{organizationId}/appointments/{appointmentId}:
+    parameters:
+      - { $ref: '#/components/parameters/OrganizationId' }
+      - { $ref: '#/components/parameters/AppointmentId' }
+    get:
+      tags: [Agenda]
+      operationId: getAppointment
+      summary: Ver un turno
+      description: Permiso appointments.read.
+      responses:
+        '200': { $ref: '#/components/responses/Appointment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Agenda]
+      operationId: updateAppointment
+      summary: Mover, cambiar duración, reclasificar o anotar
+      description: >-
+        Permiso appointments.write. Cambiar el horario conserva paciente y servicio; si estaba
+        confirmado, needsReconfirmation pasa a true.
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AppointmentChanges' } } }
+      responses:
+        '200': { $ref: '#/components/responses/Appointment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/ScheduleConflict' }
+        '412': { $ref: '#/components/responses/VersionMismatch' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '428': { $ref: '#/components/responses/VersionRequired' }
+
+  /organizations/{organizationId}/appointments/{appointmentId}/complete:
+    parameters:
+      - { $ref: '#/components/parameters/OrganizationId' }
+      - { $ref: '#/components/parameters/AppointmentId' }
+    post:
+      tags: [Agenda]
+      operationId: completeAppointment
+      summary: Vincular paciente y servicio
+      description: >-
+        Permiso appointments.reconcile (y patients.write si crea una ficha). Todo en una
+        transacción: si falla, no queda una paciente suelta. Sin serviceId queda «identificado».
+        Nunca cambia la confirmación de asistencia.
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Completion' } } }
+      responses:
+        '200': { $ref: '#/components/responses/Appointment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/PossibleDuplicate' }
+        '412': { $ref: '#/components/responses/VersionMismatch' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '428': { $ref: '#/components/responses/VersionRequired' }
+
+  /organizations/{organizationId}/appointments/{appointmentId}/unlink:
+    parameters:
+      - { $ref: '#/components/parameters/OrganizationId' }
+      - { $ref: '#/components/parameters/AppointmentId' }
+    post:
+      tags: [Agenda]
+      operationId: unlinkAppointment
+      summary: Deshacer la vinculación
+      description: >-
+        Permiso appointments.reconcile. Quita paciente y servicio, y borra la confirmación.
+        La ficha creada se conserva. Si ya hay una atención registrada, responde 409.
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      responses:
+        '200': { $ref: '#/components/responses/Appointment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/InvalidState' }
+        '412': { $ref: '#/components/responses/VersionMismatch' }
+        '428': { $ref: '#/components/responses/VersionRequired' }
+
+  /organizations/{organizationId}/appointments/{appointmentId}/confirmation:
+    parameters:
+      - { $ref: '#/components/parameters/OrganizationId' }
+      - { $ref: '#/components/parameters/AppointmentId' }
+    put:
+      tags: [Agenda]
+      operationId: setConfirmation
+      summary: Registrar la confirmación de asistencia
+      description: Permiso appointments.confirm. Vale solo para el horario vigente.
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/ConfirmationStatus' }
+      responses:
+        '200': { $ref: '#/components/responses/Appointment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/InvalidState' }
+        '412': { $ref: '#/components/responses/VersionMismatch' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '428': { $ref: '#/components/responses/VersionRequired' }
+
+  /organizations/{organizationId}/appointments/{appointmentId}/attendance:
+    parameters:
+      - { $ref: '#/components/parameters/OrganizationId' }
+      - { $ref: '#/components/parameters/AppointmentId' }
+    put:
+      tags: [Agenda]
+      operationId: setAttendance
+      summary: Llegada, consulta, ausencia o cancelación
+      description: >-
+        Permiso appointments.arrival; para cancelar o recuperar, appointments.write. Cancelar
+        libera el horario y conserva el turno. Recuperar vuelve a comprobar que esté libre.
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/AttendanceStatus' }
+                cancelReason: { type: string, maxLength: 300 }
+      responses:
+        '200': { $ref: '#/components/responses/Appointment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/ScheduleConflict' }
+        '412': { $ref: '#/components/responses/VersionMismatch' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '428': { $ref: '#/components/responses/VersionRequired' }
+
+  /organizations/{organizationId}/patients:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
+    get:
+      tags: [Pacientes]
+      operationId: searchPatients
+      summary: Buscar por nombre, apellido o teléfono
+      description: >-
+        Permiso patients.read. Ignora tildes, mayúsculas y formato del teléfono. Primero las
+        coincidencias exactas. Devuelve el teléfono enmascarado para distinguir homónimas.
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 80 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Coincidencias
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, hasMore]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/PatientSummary' } }
+                  hasMore: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    post:
+      tags: [Pacientes]
+      operationId: createPatient
+      summary: Alta mínima
+      description: >-
+        Permiso patients.write. Solo el nombre es obligatorio. Si hay fichas parecidas responde
+        409 con las candidatas; repetir con allowDuplicate=true la crea igual.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/NewPatient' } } }
+      responses:
+        '201':
+          description: Creada
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/Patient' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/PossibleDuplicate' }
+        '422': { $ref: '#/components/responses/Invalid' }
+
+  /organizations/{organizationId}/patients/{patientId}:
+    parameters:
+      - { $ref: '#/components/parameters/OrganizationId' }
+      - { $ref: '#/components/parameters/PatientId' }
+    get:
+      tags: [Pacientes]
+      operationId: getPatient
+      summary: Ficha administrativa
+      description: Permiso patients.read. No incluye ni insinúa información clínica.
+      responses:
+        '200': { $ref: '#/components/responses/Patient' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Pacientes]
+      operationId: updatePatient
+      summary: Completar o corregir la ficha
+      description: Permiso patients.write.
+      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PatientChanges' } } }
+      responses:
+        '200': { $ref: '#/components/responses/Patient' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/VersionMismatch' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '428': { $ref: '#/components/responses/VersionRequired' }
+
+  /organizations/{organizationId}/patients/{patientId}/appointments:
+    parameters:
+      - { $ref: '#/components/parameters/OrganizationId' }
+      - { $ref: '#/components/parameters/PatientId' }
+    get:
+      tags: [Pacientes]
+      operationId: listPatientAppointments
+      summary: Turnos de una paciente
+      description: Permisos patients.read y appointments.read. Del más nuevo al más viejo.
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Página de turnos
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Appointment' } }
+                  nextCursor: { type: [string, 'null'] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /organizations/{organizationId}/professionals:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
+    get:
+      tags: [Catálogo]
+      operationId: listProfessionals
+      summary: Profesionales activos
+      description: Permiso appointments.read.
+      responses:
+        '200':
+          description: Lista completa
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Reference' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /organizations/{organizationId}/services:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
+    get:
+      tags: [Catálogo]
+      operationId: listServices
+      summary: Servicios activos con su duración sugerida
+      description: Permiso appointments.read.
+      responses:
+        '200':
+          description: Lista completa
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Service' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    session: { type: http, scheme: bearer, bearerFormat: JWT }
+
+  parameters:
+    OrganizationId: { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
+    AppointmentId: { name: appointmentId, in: path, required: true, schema: { type: string, format: uuid } }
+    PatientId: { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+    From:
+      name: from
+      in: query
+      required: true
+      description: Inicio inclusive, con desplazamiento horario.
+      schema: { type: string, format: date-time }
+    To:
+      name: to
+      in: query
+      required: true
+      description: Fin exclusive.
+      schema: { type: string, format: date-time }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: Versión leída, tal como llegó en ETag.
+      schema: { type: string, examples: ['"7"'] }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: UUID generado al abrir el formulario y repetido en cada reintento.
+      schema: { type: string, format: uuid }
+
+  headers:
+    ETag: { description: Versión del recurso, schema: { type: string, examples: ['"1"'] } }
+
+  responses:
+    Appointment:
+      description: Turno actualizado
+      headers: { ETag: { $ref: '#/components/headers/ETag' } }
+      content: { application/json: { schema: { $ref: '#/components/schemas/Appointment' } } }
+    Patient:
+      description: Ficha administrativa
+      headers: { ETag: { $ref: '#/components/headers/ETag' } }
+      content: { application/json: { schema: { $ref: '#/components/schemas/Patient' } } }
+    Unauthorized:
+      description: Sin sesión o vencida (unauthenticated)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Forbidden:
+      description: Pertenece a la organización, pero su rol no alcanza (permission_denied)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    NotFound:
+      description: No existe o es de otra organización; no se distingue (not_found)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Invalid:
+      description: Datos inválidos, con detalle por campo (validation_failed, idempotency_key_reused)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    VersionMismatch:
+      description: Otra persona lo cambió; current trae la versión vigente (version_mismatch)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    VersionRequired:
+      description: Falta If-Match (version_required)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    InvalidState:
+      description: El estado actual no lo permite (invalid_state)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    PossibleDuplicate:
+      description: Hay fichas parecidas (possible_duplicate) o el turno no admite el cambio (invalid_state)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    ScheduleConflict:
+      description: >-
+        slot_taken: ocupado, no se puede forzar; trae alternatives. availability_warning: se puede
+        continuar repitiendo el pedido con acknowledgedWarnings. invalid_state: el turno no lo permite.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            ocupado:
+              value:
+                type: about:blank
+                title: Ese horario ya está ocupado
+                status: 409
+                code: slot_taken
+                alternatives:
+                  - { startsAt: '2027-01-06T17:00:00-04:00', endsAt: '2027-01-06T18:00:00-04:00' }
+
+  schemas:
+    Completeness: { type: string, enum: [basic, identified, complete] }
+    ConfirmationStatus: { type: string, enum: [not_requested, pending, confirmed, declined] }
+    AttendanceStatus:
+      type: string
+      enum: [scheduled, waiting, in_consultation, attended, no_show, cancelled]
+    Kind: { type: string, enum: [appointment, block] }
+    SyncStatus:
+      type: string
+      description: not_linked si el turno no tiene evento externo.
+      enum: [not_linked, synced, pending, error, conflict, unlinked]
+    Interval:
+      type: object
+      required: [startsAt, endsAt]
+      properties:
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+    Reference:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    Service:
+      type: object
+      required: [id, name, defaultDurationMinutes]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        defaultDurationMinutes: { type: integer }
+
+    Me:
+      type: object
+      required: [id, fullName, organizations]
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: string }
+        organizations:
+          type: array
+          items:
+            type: object
+            required: [id, name, timeZone, locale, roles, permissions, modules]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              timeZone: { type: string, examples: [America/La_Paz] }
+              locale: { type: string, examples: [es-BO] }
+              professionalId: { type: [string, 'null'], format: uuid }
+              roles: { type: array, items: { type: string, enum: [OWNER, DOCTOR, RECEPTIONIST] } }
+              permissions:
+                type: array
+                description: La app oculta acciones con esto; la API vuelve a verificar siempre.
+                items: { type: string, examples: [appointments.write] }
+              modules: { type: array, items: { type: string } }
+
+    Warning:
+      type: object
+      required: [id, kind, message]
+      properties:
+        id: { type: string, description: Se devuelve en acknowledgedWarnings. }
+        kind: { type: string, enum: [external_event, source_unavailable, outside_working_hours] }
+        message: { type: string, examples: [Compromiso de 15:00 a 16:00] }
+
+    Availability:
+      type: object
+      required: [free, warnings, complete]
+      properties:
+        free: { type: array, items: { $ref: '#/components/schemas/Interval' } }
+        warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
+        complete: { type: boolean, description: false si falta consultar alguna fuente. }
+
+    ExternalBusy:
+      type: object
+      required: [startsAt, endsAt, effect, title]
+      properties:
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        effect: { type: string, enum: [block, warn, inform] }
+        title: { type: string, description: «Compromiso» salvo para quien es dueño del calendario. }
+
+    PatientSummary:
+      type: object
+      required: [id, fullName, maskedPhone]
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: string }
+        maskedPhone: { type: [string, 'null'], examples: ['••• ••01'] }
+
+    Suggestion:
+      type: object
+      description: Propuesta a validar; nunca se aplica sola ni usa datos clínicos.
+      required: [patients, services, possibleBlock]
+      properties:
+        patients: { type: array, items: { $ref: '#/components/schemas/PatientSummary' } }
+        services: { type: array, items: { $ref: '#/components/schemas/Reference' } }
+        possibleBlock: { type: boolean }
+
+    Appointment:
+      type: object
+      required:
+        [id, number, version, kind, professional, startsAt, endsAt, originalText, adminNote, patient,
+         service, completeness, confirmation, needsReconfirmation, attendance, sync, origin, overlapReview]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer }
+        version: { type: integer, description: Coincide con ETag; sirve para If-Match desde una lista. }
+        kind: { $ref: '#/components/schemas/Kind' }
+        professional: { $ref: '#/components/schemas/Reference' }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        originalText: { type: [string, 'null'] }
+        adminNote: { type: [string, 'null'] }
+        patient:
+          oneOf: [{ $ref: '#/components/schemas/PatientSummary' }, { type: 'null' }]
+        service:
+          oneOf: [{ $ref: '#/components/schemas/Reference' }, { type: 'null' }]
+        completeness:
+          description: null en los bloqueos.
+          oneOf: [{ $ref: '#/components/schemas/Completeness' }, { type: 'null' }]
+        confirmation: { $ref: '#/components/schemas/ConfirmationStatus' }
+        needsReconfirmation: { type: boolean, description: Confirmó un horario que después cambió. }
+        attendance: { $ref: '#/components/schemas/AttendanceStatus' }
+        sync: { $ref: '#/components/schemas/SyncStatus' }
+        origin: { type: string, enum: [app, google] }
+        overlapReview: { type: boolean, description: Llegó de Google encimado y falta resolverlo. }
+        suggestions: { $ref: '#/components/schemas/Suggestion' }
+
+    NewAppointment:
+      type: object
+      additionalProperties: false
+      required: [professionalId, startsAt, endsAt]
+      properties:
+        kind: { $ref: '#/components/schemas/Kind' }
+        professionalId: { type: string, format: uuid }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        originalText: { type: string, maxLength: 300 }
+        adminNote: { type: string, maxLength: 1000 }
+        patientId: { type: string, format: uuid }
+        serviceId: { type: string, format: uuid }
+        acknowledgedWarnings: { type: array, items: { type: string } }
+
+    AppointmentChanges:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        kind: { $ref: '#/components/schemas/Kind' }
+        professionalId: { type: string, format: uuid }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        adminNote: { type: [string, 'null'], maxLength: 1000 }
+        acknowledgedWarnings: { type: array, items: { type: string } }
+
+    Completion:
+      type: object
+      additionalProperties: false
+      description: Exactamente uno de patientId o newPatient.
+      properties:
+        patientId: { type: string, format: uuid }
+        newPatient: { $ref: '#/components/schemas/NewPatient' }
+        serviceId: { type: string, format: uuid }
+        professionalId: { type: string, format: uuid }
+      oneOf:
+        - required: [patientId]
+        - required: [newPatient]
+
+    NewPatient:
+      type: object
+      additionalProperties: false
+      required: [firstName]
+      properties:
+        firstName: { type: string, minLength: 1, maxLength: 80 }
+        lastName: { type: string, maxLength: 80 }
+        phone: { type: string, maxLength: 30, description: 'Como se escribió; la API lo normaliza (+591 por defecto en Corvera).' }
+        email: { type: string, format: email }
+        birthDate: { type: string, format: date }
+        adminNote: { type: string, maxLength: 1000 }
+        allowDuplicate: { type: boolean, default: false }
+
+    PatientChanges:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        firstName: { type: string, minLength: 1, maxLength: 80 }
+        lastName: { type: [string, 'null'], maxLength: 80 }
+        phone: { type: [string, 'null'], maxLength: 30 }
+        email: { type: [string, 'null'], format: email }
+        birthDate: { type: [string, 'null'], format: date }
+        adminNote: { type: [string, 'null'], maxLength: 1000 }
+        contactPermission: { type: string, enum: [unknown, granted, denied] }
+        archived: { type: boolean }
+
+    Patient:
+      type: object
+      required: [id, version, firstName, lastName, phone, email, birthDate, adminNote, contactPermission, archived]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        firstName: { type: string }
+        lastName: { type: [string, 'null'] }
+        phone: { type: [string, 'null'] }
+        email: { type: [string, 'null'] }
+        birthDate: { type: [string, 'null'], format: date }
+        adminNote: { type: [string, 'null'] }
+        contactPermission: { type: string, enum: [unknown, granted, denied] }
+        archived: { type: boolean }
+
+    Problem:
+      type: object
+      description: Formato RFC 9457. La app decide por code, no por el texto.
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          enum: [unauthenticated, permission_denied, not_found, validation_failed, slot_taken,
+                 availability_warning, possible_duplicate, invalid_state, version_mismatch,
+                 version_required, idempotency_key_reused]
+        requestId: { type: string, format: uuid }
+        fields:
+          type: array
+          items:
+            type: object
+            required: [path, message]
+            properties: { path: { type: string }, message: { type: string } }
+        alternatives: { type: array, items: { $ref: '#/components/schemas/Interval' } }
+        warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
+        candidates: { type: array, items: { $ref: '#/components/schemas/PatientSummary' } }
+        current:
+          description: Recurso vigente ante version_mismatch.
+          oneOf: [{ $ref: '#/components/schemas/Appointment' }, { $ref: '#/components/schemas/Patient' }]
