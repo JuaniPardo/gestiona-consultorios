@@ -36,6 +36,15 @@ Diferencias conocidas: la demo usa `PATCH` para confirmación y atención, enví
 - **Marca.** Usar `brand`, `success`, `warning`, `danger`, `info` y las variables `--gc-*`. Ningún color fijo.
 - **Completitud.** Se calcula con `completenessOf`. Completar un turno no confirma la asistencia.
 
+## Historia clínica
+
+- **Acceso.** Hace falta rol médico y relación asistencial: un turno propio no cancelado, una visita propia o una
+  autorización con motivo. Cada solicitud lo comprueba. El resto del equipo ve solo los datos administrativos.
+- **Plan.** Cada cambio crea una revisión y conserva las anteriores. Un paso es conversado, acordado o realizado.
+  «Realizado» exige elegir una visita con un procedimiento registrado. Acordar no reserva ni crea pendientes.
+- **Lo escrito sin guardar** queda solo en memoria. No usar `useDraft` con contenido clínico.
+- **Todavía no está:** registrar o corregir visitas, cargar alertas, seguimientos y fotos.
+
 ## Sumar un módulo
 
 1. Crear `src/modules/<módulo>` con tipos, esquemas y servicio.
@@ -59,3 +68,7 @@ Diferencias conocidas: la demo usa `PATCH` para confirmación y atención, enví
 - Catálogo, duraciones y abreviaturas de ejemplo.
 - Los teléfonos empiezan con 5 para que no puedan pertenecer a una persona real.
 - El próximo lunes trae las cuatro reservas de ejemplo de «Completar turnos».
+- Visitas, cantidades, indicaciones y alertas de ejemplo son inventadas; no sirven como referencia clínica.
+- El recorrido completo está en María Fernández, teléfono 5012 3456.
+- Hay un solo plan vigente por paciente. Si hacen falta varios en paralelo, hay que sumarlo.
+- La médica puede abrir la historia de una paciente sin turno indicando el motivo. Falta que lo confirme la titular.

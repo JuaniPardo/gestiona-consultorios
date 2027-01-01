@@ -5,5 +5,6 @@ export const orgKeys = {
   availability: (orgId: string) => ['org', orgId, 'availability'] as const,
   calendar: (orgId: string) => ['org', orgId, 'calendar'] as const,
   patients: (orgId: string) => ['org', orgId, 'patients'] as const,
+  clinical: (orgId: string, patientId: string) => ['org', orgId, 'clinical', patientId] as const,
   catalog: (orgId: string) => ['org', orgId, 'catalog'] as const,
 }

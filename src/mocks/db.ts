@@ -3,6 +3,7 @@ import type { OrganizationRole, User } from '@/core/auth/types'
 import type { Organization } from '@/core/organization/types'
 import type { Appointment, CalendarEvent, CalendarSource } from '@/modules/agenda/types'
 import type { Professional, Service } from '@/modules/catalog/types'
+import type { AccessGrant, ClinicalAlert, Encounter, InitialSummary, PlanRevision } from '@/modules/clinical/types'
 import type { Patient } from '@/modules/patients/types'
 
 export interface MembershipRow {
@@ -42,6 +43,11 @@ export class DemoDatabase extends Dexie {
   appointments!: EntityTable<Appointment, 'id'>
   calendarSources!: EntityTable<CalendarSource, 'id'>
   calendarEvents!: EntityTable<CalendarEvent, 'id'>
+  encounters!: EntityTable<Encounter, 'id'>
+  initialSummaries!: EntityTable<InitialSummary, 'id'>
+  clinicalAlerts!: EntityTable<ClinicalAlert, 'id'>
+  planRevisions!: EntityTable<PlanRevision, 'id'>
+  accessGrants!: EntityTable<AccessGrant, 'id'>
   idempotency!: EntityTable<IdempotencyRow, 'key'>
   meta!: EntityTable<MetaRow, 'key'>
 
@@ -59,6 +65,14 @@ export class DemoDatabase extends Dexie {
       calendarEvents: 'id, [organizationId+start]',
       idempotency: 'key',
       meta: 'key',
+    })
+    // Historia clínica. La versión 2 queda para «Completar turnos».
+    this.version(3).stores({
+      encounters: 'id, [organizationId+patientId]',
+      initialSummaries: 'id, [organizationId+patientId]',
+      clinicalAlerts: 'id, [organizationId+patientId]',
+      planRevisions: 'id, [organizationId+patientId]',
+      accessGrants: 'id, [organizationId+patientId]',
     })
   }
 }
