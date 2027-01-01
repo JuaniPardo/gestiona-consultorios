@@ -118,7 +118,8 @@ test('U07 · completar diez reservas e identificar un bloqueo', async ({ page })
     // Tras cada guardado el foco pasa solo a lo que falta en la fila siguiente, con la lista abierta.
     const patient = row.getByLabel(/^Paciente de/)
     const service = row.getByLabel(/^Servicio de/)
-    await expect(row.locator(':focus')).toBeVisible()
+    // También tiene que quedar a la vista: Safari no desplaza la página por su cuenta.
+    await expect(row.locator(':focus')).toBeInViewport()
     if (await patient.evaluate((e) => e === document.activeElement)) await page.getByRole('option').first().click()
     await expect(page.getByRole('option', { name: /···/ })).toHaveCount(0)
     if (!(await service.inputValue())) {

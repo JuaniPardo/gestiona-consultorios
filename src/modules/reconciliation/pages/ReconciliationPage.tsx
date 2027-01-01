@@ -9,6 +9,7 @@ import { useWeek } from '@/modules/agenda/components/useWeek'
 import { WeekNav } from '@/modules/agenda/components/WeekNav'
 import { useUpdateAppointment } from '@/modules/agenda/service'
 import { useServices } from '@/modules/catalog/service'
+import { focusInView } from '@/shared/focusInView'
 import { Page } from '@/shared/Page'
 import { EmptyState, ErrorState, LoadingState, NoAccessState } from '@/shared/states'
 import { AliasesSheet } from '../components/AliasesSheet'
@@ -93,13 +94,13 @@ function WeekTable({ week, onNextWeek }: { week: string; onNextWeek: () => void 
     const next = rows.slice(index + 1).find((r) => r.dataset.pending)
     const inputs = [...(next?.querySelectorAll<HTMLElement>('[data-patient-input], [data-service-input]') ?? [])]
     const empty = inputs.find((i) => !(i as HTMLInputElement).value)
-    ;(empty ?? next?.querySelector<HTMLElement>('[data-save]'))?.focus()
+    focusInView(empty ?? next?.querySelector<HTMLElement>('[data-save]'))
   }
 
   // Al deshacer, el foco vuelve a la acción de esa fila, sin abrir la lista encima de las demás.
   const [focusRow, setFocusRow] = useState<string | null>(null)
   useEffect(() => {
-    if (focusRow) body.current?.querySelector<HTMLElement>(`[data-row="${focusRow}"] td:last-child button`)?.focus()
+    if (focusRow) focusInView(body.current?.querySelector<HTMLElement>(`[data-row="${focusRow}"] td:last-child button`))
   }, [focusRow])
 
   const setError = (id: string, value: unknown) => setErrors(({ [id]: _previous, ...rest }) => (value ? { ...rest, [id]: value } : rest))

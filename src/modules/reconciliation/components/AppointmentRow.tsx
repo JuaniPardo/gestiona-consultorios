@@ -8,6 +8,7 @@ import { PatientForm } from '@/modules/patients/components/PatientForm'
 import { patientFromQuery } from '@/modules/patients/components/PatientMatches'
 import { patientName } from '@/modules/patients/types'
 import type { PatientOption, ReconciliationAppointment, SameDayDetails } from '../types'
+import { focusInView } from '@/shared/focusInView'
 import { PatientCombobox } from './PatientCombobox'
 import classes from './table.module.css'
 import { ServiceSelect } from './ServiceSelect'
@@ -47,7 +48,7 @@ export function AppointmentRow(props: AppointmentRowProps) {
   const name = `${time}, ${a.originalText || 'sin texto'}`
   const done = a.completeness === 'complete'
 
-  const focus = (selector: string) => row.current?.querySelector<HTMLElement>(selector)?.focus()
+  const focus = (selector: string) => focusInView(row.current?.querySelector<HTMLElement>(selector))
 
   const { suggestion } = a
   const patient = draft.patient ?? a.patient ?? suggestion.patient ?? null
