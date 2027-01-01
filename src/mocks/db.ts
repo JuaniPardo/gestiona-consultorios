@@ -5,6 +5,7 @@ import type { Appointment, CalendarEvent, CalendarSource } from '@/modules/agend
 import type { Professional, Service } from '@/modules/catalog/types'
 import type { AccessGrant, ClinicalAlert, Encounter, InitialSummary, PlanRevision } from '@/modules/clinical/types'
 import type { Patient } from '@/modules/patients/types'
+import type { GoogleEvent } from '@/modules/reconciliation/types'
 
 export interface MembershipRow {
   userId: string
@@ -32,6 +33,16 @@ interface IdempotencyRow {
   body: unknown
 }
 
+/** Qué decidió una persona sobre un evento suelto del calendario del consultorio. */
+export interface EventClassificationRow {
+  eventId: string
+  organizationId: string
+  as: 'block' | 'appointment'
+  /** Evento tal como estaba, para poder deshacer. */
+  event: CalendarEvent
+  appointmentId?: string
+}
+
 /** Base del prototipo. Vive en este navegador y solo admite datos ficticios. */
 export class DemoDatabase extends Dexie {
   organizations!: EntityTable<Organization, 'id'>
@@ -48,6 +59,8 @@ export class DemoDatabase extends Dexie {
   clinicalAlerts!: EntityTable<ClinicalAlert, 'id'>
   planRevisions!: EntityTable<PlanRevision, 'id'>
   accessGrants!: EntityTable<AccessGrant, 'id'>
+  googleEvents!: EntityTable<GoogleEvent, 'id'>
+  eventClassifications!: EntityTable<EventClassificationRow, 'eventId'>
   idempotency!: EntityTable<IdempotencyRow, 'key'>
   meta!: EntityTable<MetaRow, 'key'>
 
@@ -66,7 +79,12 @@ export class DemoDatabase extends Dexie {
       idempotency: 'key',
       meta: 'key',
     })
-    // Historia clínica. La versión 2 queda para «Completar turnos».
+    this.version(2).stores({
+      // `&`: la base misma impide dos eventos para un turno.
+      googleEvents: 'id, organizationId, &appointmentId',
+      eventClassifications: 'eventId, organizationId, appointmentId',
+    })
+    // Historia clínica.
     this.version(3).stores({
       encounters: 'id, [organizationId+patientId]',
       initialSummaries: 'id, [organizationId+patientId]',

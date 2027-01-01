@@ -24,7 +24,7 @@ const MAX_RANGE_DAYS = 31
 
 const lowerBound = (from: Instant): Instant => new Date(Date.parse(from) - MAX_SPAN_MS).toISOString()
 
-const appointmentsIn = async (orgId: string, from: Instant, to: Instant): Promise<Appointment[]> => {
+export const appointmentsIn = async (orgId: string, from: Instant, to: Instant): Promise<Appointment[]> => {
   const rows = await db.appointments
     .where('[organizationId+start]')
     .between([orgId, lowerBound(from)], [orgId, to])
@@ -41,9 +41,9 @@ const eventsIn = async (orgId: string, from: Instant, to: Instant): Promise<Cale
 }
 
 /** La sincronización con Google se simula: unos segundos después queda al día. */
-const SIMULATED_SYNC_MS = 4_000
+export const SIMULATED_SYNC_MS = 4_000
 
-async function toViews(appointments: Appointment[]): Promise<AppointmentView[]> {
+export async function toViews(appointments: Appointment[]): Promise<AppointmentView[]> {
   const unique = (ids: (string | undefined)[]) => [...new Set(ids.filter((id): id is string => Boolean(id)))]
   const patientList = await db.patients.bulkGet(unique(appointments.map((a) => a.patientId)))
   const serviceList = await db.services.bulkGet(unique(appointments.map((a) => a.serviceId)))
@@ -64,10 +64,10 @@ async function toViews(appointments: Appointment[]): Promise<AppointmentView[]> 
   })
 }
 
-const toView = async (appointment: Appointment): Promise<AppointmentView> => (await toViews([appointment]))[0]!
+export const toView = async (appointment: Appointment): Promise<AppointmentView> => (await toViews([appointment]))[0]!
 
 /** Todos los eventos, con el título privado ya oculto para quien no corresponde. */
-async function calendarFor(access: Access, from: Instant, to: Instant) {
+export async function calendarFor(access: Access, from: Instant, to: Instant) {
   const orgId = access.organization.id
   const sources = await db.calendarSources.where('organizationId').equals(orgId).toArray()
   const events = await eventsIn(orgId, from, to)
@@ -145,7 +145,7 @@ async function assertAvailable(
   }
 }
 
-async function assertService(orgId: string, serviceId: string | null | undefined) {
+export async function assertService(orgId: string, serviceId: string | null | undefined) {
   if (!serviceId) return
   const service = await db.services.get(serviceId)
   if (service?.organizationId !== orgId) throw new HttpProblem('validation', 'Elegí un servicio de este consultorio')

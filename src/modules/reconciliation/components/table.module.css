@@ -1,0 +1,192 @@
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th {
+  font-weight: inherit;
+  text-align: left;
+}
+
+.head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.day th {
+  padding: 24px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600 !important;
+  white-space: nowrap;
+}
+
+.time small {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--gc-text-muted);
+}
+
+.original {
+  overflow-wrap: anywhere;
+}
+
+.link {
+  display: block;
+  min-height: 24px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--mantine-color-brand-6);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.done {
+  display: flex;
+  align-items: center;
+  gap: 0 4px;
+}
+
+.done > span {
+  margin-right: auto;
+}
+
+.done > button {
+  flex: none;
+}
+
+.done strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--mantine-color-success-7);
+}
+
+.done small {
+  font-size: 13px;
+  color: var(--gc-text-muted);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.error {
+  margin: 4px 0 0;
+  color: var(--mantine-color-danger-7);
+}
+
+.create {
+  max-width: 480px;
+  padding: 16px 16px 0;
+  background: var(--gc-surface);
+  border: 1px solid var(--gc-divider);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.others {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+/* iPhone: la misma tabla, en tarjetas. */
+@media (max-width: 61.99em) {
+  .table,
+  .table tbody,
+  .table tr,
+  .table td,
+  .table th {
+    display: block;
+  }
+
+  .row {
+    margin-bottom: 12px;
+    padding: 16px;
+    display: flex !important;
+    flex-direction: column;
+    gap: 12px;
+    background: var(--gc-surface);
+    border: 1px solid var(--gc-divider);
+    border-radius: 12px;
+  }
+
+  .row .original {
+    margin-top: -8px;
+    font-size: 18px;
+  }
+
+  .action > button {
+    width: 100%;
+  }
+
+  .detail {
+    margin: -4px 0 16px;
+  }
+}
+
+/* MacBook: una fila por reserva. */
+@media (min-width: 62em) {
+  .table {
+    table-layout: fixed;
+  }
+
+  .head {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .head th {
+    padding: 8px 12px 8px 0;
+    font-size: 13px;
+    color: var(--gc-text-muted);
+  }
+
+  .head th:nth-child(1) {
+    width: 104px;
+  }
+
+  .head th:nth-child(2) {
+    width: 16%;
+  }
+
+  .head th:nth-child(5) {
+    width: 344px;
+  }
+
+  .row td,
+  .row th {
+    padding: 10px 12px 10px 0;
+    vertical-align: top;
+    border-top: 1px solid var(--gc-divider);
+  }
+
+  .row .time,
+  .row .original,
+  .row .fixed {
+    padding-top: 20px;
+  }
+
+  .row:focus-within {
+    background: color-mix(in srgb, var(--gc-soft-light) 55%, transparent);
+  }
+
+  .detail td {
+    padding: 0 0 16px 104px;
+  }
+}

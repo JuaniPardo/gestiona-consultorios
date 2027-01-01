@@ -1,9 +1,11 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { useSession } from '@/core/auth/SessionProvider'
 import { AgendaPage } from '@/modules/agenda/pages/AgendaPage'
 import { AvailabilityPage } from '@/modules/agenda/pages/AvailabilityPage'
 import { PatientRecordPage } from '@/modules/clinical/PatientRecordPage'
 import { PatientsPage } from '@/modules/patients/pages/PatientsPage'
+import { ReconciliationPage } from '@/modules/reconciliation/pages/ReconciliationPage'
 import { ErrorState, LoadingState } from '@/shared/states'
 import { homePath } from './homePath'
 import { OrganizationLayout } from './OrganizationLayout'
@@ -11,6 +13,9 @@ import { LoginPage } from './pages/LoginPage'
 import { MorePage } from './pages/MorePage'
 import { OrganizationsPage } from './pages/OrganizationsPage'
 import { PlatformPage } from './pages/PlatformPage'
+
+// El calendario pesa y en el iPhone casi no se usa: se descarga al abrir la semana.
+const WeekPage = lazy(() => import('@/modules/agenda/pages/WeekPage'))
 
 export function AppRoutes() {
   const { session, isLoading, error, retry } = useSession()
@@ -31,6 +36,8 @@ export function AppRoutes() {
         <Route path="agenda/disponibilidad" element={<AvailabilityPage />} />
         <Route path="pacientes" element={<PatientsPage />} />
         <Route path="pacientes/:patientId" element={<PatientRecordPage />} />
+        <Route path="agenda/semana" element={<Suspense fallback={<LoadingState />}><WeekPage /></Suspense>} />
+        <Route path="agenda/completar" element={<ReconciliationPage />} />
         <Route path="mas" element={<MorePage />} />
       </Route>
       <Route path="/instituciones" element={<OrganizationsPage />} />
