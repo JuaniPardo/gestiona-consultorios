@@ -1,0 +1,23 @@
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dates {
+  display: flex;
+  gap: 8px;
+  margin: 4px -16px 8px;
+  padding: 2px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dates > * {
+  flex: none;
+}
+
+.custom {
+  max-width: 160px;
+  margin-top: 12px;
+}

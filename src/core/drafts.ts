@@ -13,7 +13,8 @@ interface Stored<T> {
   value: T
 }
 
-export function readDraft<T>(key: string): T | null {
+/** `maxAgeMs` permite exigir algo más reciente sin borrar lo guardado. */
+export function readDraft<T>(key: string, maxAgeMs = MAX_AGE_MS): T | null {
   try {
     const raw = localStorage.getItem(PREFIX + key)
     if (!raw) return null
@@ -22,7 +23,7 @@ export function readDraft<T>(key: string): T | null {
       localStorage.removeItem(PREFIX + key)
       return null
     }
-    return stored.value
+    return Date.now() - stored.savedAt > maxAgeMs ? null : stored.value
   } catch {
     return null
   }

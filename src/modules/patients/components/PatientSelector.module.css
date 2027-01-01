@@ -1,0 +1,29 @@
+.selector {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.selected {
+  padding: 8px 4px 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid var(--mantine-color-brand-3);
+  border-radius: 10px;
+  background: var(--mantine-color-brand-0);
+}
+
+.selected span {
+  display: flex;
+  flex-direction: column;
+}
+
+.selected strong {
+  font-weight: 600;
+}
+
+.selected small {
+  font-size: 13px;
+  color: var(--gc-text-muted);
+}
