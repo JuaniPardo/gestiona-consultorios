@@ -1,0 +1,51 @@
+# Frontend: cómo está armado y cómo sumar un módulo
+
+## Estructura
+
+| Carpeta | Contenido |
+|---|---|
+| `src/app` | Rutas, navegación, acceso y controles de la demo |
+| `src/core` | Sesión, permisos, organización, tema, fechas, borradores y cliente HTTP |
+| `src/modules/<módulo>` | `types`, `schemas`, `service` (HTTP y consultas), `domain` (reglas puras), componentes y páginas |
+| `src/shared` | Componentes sin reglas de negocio |
+| `src/mocks` | API simulada: base local, datos de ejemplo y handlers |
+
+Los módulos pueden usar `core` y `shared`. Nada fuera de `mocks` importa de `mocks`, salvo `core/http/transport.ts`, que
+elige entre la API simulada y la real.
+
+## De la pantalla a los datos
+
+Pantalla → hook de `service.ts` → `request()` → transporte → handler.
+
+Con `VITE_API_MODE=http` el transporte usa `fetch`. En la demo ejecuta los handlers de MSW **dentro de la página, sin su
+service worker**, porque la app instalable ya necesita el suyo y solo puede haber uno.
+
+Los nombres y errores siguen la propuesta de API del backend. Si cambia, se ajusta en `service.ts` y en los handlers.
+Diferencias conocidas: la demo usa `PATCH` para confirmación y atención, envía `version` en el cuerpo en vez de
+`If-Match`, y tiene una sesión propia (`/session`).
+
+## Reglas que conviene no romper
+
+- **Fechas.** Los turnos viajan en UTC. Mostrar y calcular siempre con `organization.timezone` y `core/time.ts`.
+- **Permisos.** `useOrganization().can('…')` para mostrar; `authorize()` en cada handler para decidir.
+- **Caché.** Toda clave empieza con `orgKeys`, así nada se mezcla entre organizaciones.
+- **Altas.** Generar la clave de idempotencia al abrir el formulario y repetirla en cada reintento.
+- **Cambios.** Enviar `version`. Un `version_mismatch` trae la versión vigente en `details.current`.
+- **Borradores.** `useDraft(draftKey('…'), inicial)` guarda en cada cambio y vence a las 12 horas. Solo para datos
+  administrativos, nunca clínicos.
+- **Marca.** Usar `brand`, `success`, `warning`, `danger`, `info` y las variables `--gc-*`. Ningún color fijo.
+- **Completitud.** Se calcula con `completenessOf`. Completar un turno no confirma la asistencia.
+
+## Sumar un módulo
+
+1. Crear `src/modules/<módulo>` con tipos, esquemas y servicio.
+2. Crear `src/mocks/handlers/<módulo>.ts` y sumarlo a `handlers/index.ts`.
+3. Si guarda datos nuevos, agregar las tablas en `mocks/db.ts` con una versión nueva de Dexie y subir `SEED_VERSION`.
+4. Sumar la ruta en `app/routes.tsx` y, si va en el menú, en `app/navigation.ts` con su permiso.
+
+## Supuestos de la demo
+
+- Atención de lunes a viernes de 9:00 a 12:30 y de 14:30 a 19:00, y sábados de 9:00 a 13:00.
+- Catálogo, duraciones y abreviaturas de ejemplo.
+- Los teléfonos empiezan con 5 para que no puedan pertenecer a una persona real.
+- El próximo lunes trae las cuatro reservas de ejemplo de «Completar turnos».

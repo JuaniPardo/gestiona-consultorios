@@ -1,0 +1,84 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useOrganization } from '@/core/auth/SessionProvider'
+import { request } from '@/core/http/client'
+import { orgKeys } from '@/core/http/queryKeys'
+import type { Instant } from '@/core/time'
+import type { AppointmentInput, AppointmentPatch } from './schemas'
+import type { AgendaCalendar, AppointmentView, AvailabilityQuery, AvailabilityResult } from './types'
+
+export interface AppointmentFilter {
+  from: Instant
+  to: Instant
+  professionalId?: string
+  patientId?: string
+  includeCancelled?: boolean
+}
+
+export const agendaApi = {
+  list: (orgId: string, filter: AppointmentFilter, signal?: AbortSignal) =>
+    request<AppointmentView[]>(`/organizations/${orgId}/appointments`, { query: { ...filter }, signal }),
+  create: (orgId: string, input: AppointmentInput, idempotencyKey: string) =>
+    request<AppointmentView>(`/organizations/${orgId}/appointments`, { method: 'POST', body: input, idempotencyKey }),
+  update: (orgId: string, id: string, patch: AppointmentPatch) =>
+    request<AppointmentView>(`/organizations/${orgId}/appointments/${id}`, { method: 'PATCH', body: patch }),
+  calendar: (orgId: string, range: { from: Instant; to: Instant }, signal?: AbortSignal) =>
+    request<AgendaCalendar>(`/organizations/${orgId}/calendar-events`, { query: range, signal }),
+  availability: (orgId: string, query: AvailabilityQuery, signal?: AbortSignal) =>
+    request<AvailabilityResult>(`/organizations/${orgId}/availability`, { query: { ...query }, signal }),
+}
+
+export function useAppointments(filter: AppointmentFilter, options: { enabled?: boolean } = {}) {
+  const { organization } = useOrganization()
+  return useQuery({
+    queryKey: [...orgKeys.appointments(organization.id), filter],
+    queryFn: ({ signal }) => agendaApi.list(organization.id, filter, signal),
+    enabled: options.enabled ?? true,
+  })
+}
+
+export function useCalendarEvents(range: { from: Instant; to: Instant }) {
+  const { organization } = useOrganization()
+  return useQuery({
+    queryKey: [...orgKeys.calendar(organization.id), range],
+    queryFn: ({ signal }) => agendaApi.calendar(organization.id, range, signal),
+  })
+}
+
+export function useAvailability(query: AvailabilityQuery | null) {
+  const { organization } = useOrganization()
+  return useQuery({
+    queryKey: [...orgKeys.availability(organization.id), query],
+    queryFn: ({ signal }) => agendaApi.availability(organization.id, query!, signal),
+    enabled: query !== null,
+    placeholderData: keepPreviousData,
+  })
+}
+
+function useAgendaInvalidation() {
+  const { organization } = useOrganization()
+  const client = useQueryClient()
+  return () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: orgKeys.appointments(organization.id) }),
+      client.invalidateQueries({ queryKey: orgKeys.availability(organization.id) }),
+    ])
+}
+
+export function useCreateAppointment() {
+  const { organization } = useOrganization()
+  const invalidate = useAgendaInvalidation()
+  return useMutation({
+    mutationFn: (v: { input: AppointmentInput; idempotencyKey: string }) =>
+      agendaApi.create(organization.id, v.input, v.idempotencyKey),
+    onSettled: invalidate,
+  })
+}
+
+export function useUpdateAppointment() {
+  const { organization } = useOrganization()
+  const invalidate = useAgendaInvalidation()
+  return useMutation({
+    mutationFn: (v: { id: string; patch: AppointmentPatch }) => agendaApi.update(organization.id, v.id, v.patch),
+    onSettled: invalidate,
+  })
+}

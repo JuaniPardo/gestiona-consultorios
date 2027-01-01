@@ -1,0 +1,71 @@
+import Dexie, { type EntityTable, type Table } from 'dexie'
+import type { OrganizationRole, User } from '@/core/auth/types'
+import type { Organization } from '@/core/organization/types'
+import type { Appointment, CalendarEvent, CalendarSource } from '@/modules/agenda/types'
+import type { Professional, Service } from '@/modules/catalog/types'
+import type { Patient } from '@/modules/patients/types'
+
+export interface MembershipRow {
+  userId: string
+  organizationId: string
+  roles: OrganizationRole[]
+  professionalId?: string
+}
+
+/** Fallos que se pueden provocar desde «Más» para ensayar errores. */
+export interface DemoSettings {
+  /** `reject`: no se guarda. `lost_response`: se guarda, pero la respuesta no llega. */
+  nextWrite: 'ok' | 'reject' | 'lost_response'
+  unavailableSourceIds: string[]
+}
+
+export const DEFAULT_SETTINGS: DemoSettings = { nextWrite: 'ok', unavailableSourceIds: [] }
+
+interface MetaRow {
+  key: string
+  value: unknown
+}
+
+interface IdempotencyRow {
+  key: string
+  body: unknown
+}
+
+/** Base del prototipo. Vive en este navegador y solo admite datos ficticios. */
+export class DemoDatabase extends Dexie {
+  organizations!: EntityTable<Organization, 'id'>
+  users!: EntityTable<User, 'id'>
+  memberships!: Table<MembershipRow, [string, string]>
+  professionals!: EntityTable<Professional, 'id'>
+  services!: EntityTable<Service, 'id'>
+  patients!: EntityTable<Patient, 'id'>
+  appointments!: EntityTable<Appointment, 'id'>
+  calendarSources!: EntityTable<CalendarSource, 'id'>
+  calendarEvents!: EntityTable<CalendarEvent, 'id'>
+  idempotency!: EntityTable<IdempotencyRow, 'key'>
+  meta!: EntityTable<MetaRow, 'key'>
+
+  constructor() {
+    super('gestiona-consultorios-demo')
+    this.version(1).stores({
+      organizations: 'id, slug',
+      users: 'id',
+      memberships: '[userId+organizationId], userId, organizationId',
+      professionals: 'id, organizationId',
+      services: 'id, organizationId',
+      patients: 'id, organizationId',
+      appointments: 'id, [organizationId+start], [organizationId+patientId]',
+      calendarSources: 'id, organizationId',
+      calendarEvents: 'id, [organizationId+start]',
+      idempotency: 'key',
+      meta: 'key',
+    })
+  }
+}
+
+export const db = new DemoDatabase()
+
+export const getSettings = async (): Promise<DemoSettings> => ({
+  ...DEFAULT_SETTINGS,
+  ...((await db.meta.get('settings'))?.value as Partial<DemoSettings> | undefined),
+})

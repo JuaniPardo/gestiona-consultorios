@@ -1,0 +1,41 @@
+.mark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--gc-text);
+}
+
+.mark[data-on-dark] {
+  color: var(--gc-nav-text);
+}
+
+.monogram {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--gc-accent);
+  border-radius: 50%;
+  font-family: var(--mantine-font-family-headings);
+  font-size: 24px;
+  line-height: 1;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+}
+
+.name {
+  font-family: var(--mantine-font-family-headings);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.tagline {
+  margin-top: 4px;
+  font-size: 13px;
+  opacity: 0.8;
+}
