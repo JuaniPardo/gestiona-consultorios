@@ -74,7 +74,7 @@ export interface AgendaCalendar {
   unavailableSources: string[]
 }
 
-export type AvailabilityWarningKind = 'event' | 'outside_hours' | 'past'
+export type AvailabilityWarningKind = 'event' | 'outside_hours' | 'past' | 'same_patient'
 
 export interface AvailabilityWarning {
   kind: AvailabilityWarningKind

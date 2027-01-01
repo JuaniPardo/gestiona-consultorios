@@ -13,7 +13,7 @@ import { accessGrantSchema } from '../schemas'
 import { useClinicalRecord, useGrantAccess } from '../service'
 import type { NoCareRelationshipDetails } from '../types'
 import classes from './clinical.module.css'
-import { InitialSummaryForm } from './InitialSummaryForm'
+import { InitialSummaryForm, type SummaryDraft } from './InitialSummaryForm'
 import { PlanPanel } from './PlanPanel'
 import { RecordSummary } from './RecordSummary'
 import { Timeline } from './Timeline'
@@ -26,6 +26,7 @@ export function ClinicalRecordView({ patient }: { patient: Patient }) {
   const wide = useMediaQuery('(min-width: 62em)', undefined, { getInitialValueInEffect: false })
   const [params, setParams] = useSearchParams()
   const [addingSummary, setAddingSummary] = useState(false)
+  const [summaryDraft, setSummaryDraft] = useState<SummaryDraft | null>(null)
   const { data: record, error, refetch } = useClinicalRecord(patientId)
 
   // Ante cualquier error manda el error: no dejar a la vista una historia ya no autorizada.
@@ -85,7 +86,7 @@ export function ClinicalRecordView({ patient }: { patient: Patient }) {
       )}
 
       <Sheet opened={addingSummary} onClose={() => setAddingSummary(false)} title="Resumen anterior">
-        <InitialSummaryForm patientId={patientId} onDone={() => setAddingSummary(false)} />
+        <InitialSummaryForm patientId={patientId} draft={summaryDraft} onDraft={setSummaryDraft} onDone={() => setAddingSummary(false)} />
       </Sheet>
     </div>
   )

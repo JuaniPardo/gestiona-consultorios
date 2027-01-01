@@ -1,6 +1,6 @@
 import { http } from 'msw'
 import { newId } from '@/core/ids'
-import { dayRange, localDateOf, nowInstant } from '@/core/time'
+import { nowInstant } from '@/core/time'
 import type { Appointment } from '@/modules/agenda/types'
 import { looksLikeBlock, searchSimilar, suggest } from '@/modules/reconciliation/domain/suggest'
 import { aliasesSchema, classificationSchema, completionSchema, unlinkSchema } from '@/modules/reconciliation/schemas'
@@ -12,7 +12,7 @@ import type {
 import type { Patient } from '@/modules/patients/types'
 import { db } from '../db'
 import { applyToGoogle, googleIdFor } from '../google'
-import { appointmentsIn, assertService, calendarFor, SIMULATED_SYNC_MS, toView, toViews } from './agenda'
+import { appointmentsIn, assertPatientChange, assertService, calendarFor, sameDayAppointments, SIMULATED_SYNC_MS, toView, toViews } from './agenda'
 import { authorize, exclusive, HttpProblem, parseBody, respond, respondWrite, type Access } from './http'
 import { findPatient } from './patients'
 
@@ -114,11 +114,9 @@ export const reconciliationHandlers = [
         await findPatient(organization.id, patientId)
         await assertService(organization.id, serviceId)
         const changesPatient = current.patientId !== patientId
+        if (changesPatient) assertPatientChange(current, patientId)
         if (changesPatient && !acceptSameDay) {
-          const day = dayRange(localDateOf(current.start, organization.timezone), organization.timezone)
-          const others = (await appointmentsIn(organization.id, day.from, day.to)).filter(
-            (a) => a.id !== current.id && a.patientId === patientId && a.attention !== 'cancelled',
-          )
+          const others = await sameDayAppointments(access, { id: current.id, start: current.start, patientId })
           if (others.length) {
             const details: SameDayDetails = { appointments: await toViews(others) }
             throw new HttpProblem('possible_duplicate', 'Ya tiene otro turno ese día', details)
@@ -138,15 +136,14 @@ export const reconciliationHandlers = [
   http.post('*/api/v1/organizations/:orgId/appointments/:id/unlink', ({ request, params }) =>
     respondWrite(async () => {
       const { organization } = await authorize(request, params.orgId, 'appointments.reconcile')
-      const { version } = await parseBody(request, unlinkSchema)
+      const { version, serviceId } = await parseBody(request, unlinkSchema)
       const saved = await exclusive(async () => {
         const current = await findAppointment(organization.id, params.id)
-        if (!current.patientId && !current.serviceId) return current
+        if (!current.patientId && current.serviceId === serviceId) return current
         if (current.version !== version) throw await versionMismatch(current)
-        if (current.attention === 'in_consultation' || current.attention === 'attended') {
-          throw new HttpProblem('validation', 'Ya se registró la atención: no se puede desvincular')
-        }
-        return save(current, { patientId: undefined, serviceId: undefined, confirmation: 'not_requested' })
+        assertPatientChange(current, undefined)
+        await assertService(organization.id, serviceId)
+        return save(current, { patientId: undefined, serviceId, confirmation: 'not_requested' })
       })
       return toView(saved)
     }),

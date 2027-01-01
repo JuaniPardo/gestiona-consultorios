@@ -61,7 +61,7 @@ export function BookingForm({ draft, onChange, onDone }: BookingFormProps) {
 
   const { who, service: suggested } = interpretText(draft.text, services)
   const service = services.find((s) => s.id === draft.serviceId)
-  const locked = draft.uncertain
+  const locked = draft.uncertain && !create.isPending
 
   const save = (acceptWarnings = false) => {
     const problems = {
@@ -72,6 +72,9 @@ export function BookingForm({ draft, onChange, onDone }: BookingFormProps) {
     if (problems.time) setPickingSlot(true)
     if (problems.text || !draft.time) return
     const start = toInstant(draft.date, draft.time, tz)
+    // Queda en duda desde que sale: si el iPhone cierra la app antes de la respuesta,
+    // al volver solo se puede repetir lo mismo y no se pierde ni se duplica nada.
+    onChange({ ...draft, uncertain: true })
     create.mutate(
       {
         idempotencyKey: draft.idempotencyKey,
@@ -90,10 +93,7 @@ export function BookingForm({ draft, onChange, onDone }: BookingFormProps) {
       {
         onSuccess: onDone,
         // Solo un corte deja la duda de si se guardó; cualquier respuesta la resuelve.
-        onError: (error) => {
-          const uncertain = isApiError(error, 'network')
-          if (uncertain !== draft.uncertain) onChange({ ...draft, uncertain })
-        },
+        onError: (error) => onChange({ ...draft, uncertain: isApiError(error, 'network') }),
       },
     )
   }
@@ -111,7 +111,7 @@ export function BookingForm({ draft, onChange, onDone }: BookingFormProps) {
           Se cortó la conexión. Tocá «Reintentar»: si ya estaba guardado, no se va a duplicar.
         </Alert>
       )}
-      <fieldset disabled={locked} className={classes.fields}>
+      <fieldset disabled={draft.uncertain} className={classes.fields}>
         {when && !pickingSlot && (
           <div className={classes.when}>
             <Clock size={20} aria-hidden />

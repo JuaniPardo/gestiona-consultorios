@@ -33,3 +33,10 @@ a {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Campos bloqueados mientras se guarda: lo escrito tiene que poder leerse. */
+fieldset:disabled :is(input, textarea, select) {
+  color: inherit;
+  -webkit-text-fill-color: currentColor;
+  opacity: 0.75;
+}

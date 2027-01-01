@@ -8,6 +8,7 @@ import { Page } from '@/shared/Page'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/states'
 import { useNow } from '@/shared/useNow'
 import { useBooking } from '../booking/BookingProvider'
+import { draftName } from '../booking/draft'
 import { AgendaTabs } from '../components/AgendaTabs'
 import { AppointmentSheet } from '../components/AppointmentSheet'
 import { DateButton } from '../components/DateButton'
@@ -86,7 +87,7 @@ export function AgendaPage() {
         {booking.pending && (
           <Alert color="info" title="Tenés una reserva sin terminar" mt="md">
             <Group justify="space-between">
-              <Text size="sm">{booking.pending.text || booking.pending.patient?.firstName || 'Sin nombre'}</Text>
+              <Text size="sm">{draftName(booking.pending)}</Text>
               <Group gap="sm">
                 <Button variant="subtle" onClick={booking.discard}>
                   Descartar

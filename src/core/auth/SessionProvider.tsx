@@ -1,7 +1,7 @@
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { createContext, use, useCallback, useMemo, type ReactNode } from 'react'
+import { useQuery, useQueryClient, type Query, type QueryClient } from '@tanstack/react-query'
+import { createContext, use, useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import { useParams } from 'react-router'
-import { authToken, isApiError, request } from '../http/client'
+import { authToken, isApiError, request, TOKEN_KEY } from '../http/client'
 import type { Organization } from '../organization/types'
 import { hasPermission, type Permission } from './permissions'
 import type { Membership, Session } from './types'
@@ -19,10 +19,12 @@ const SessionContext = createContext<SessionContextValue | null>(null)
 
 const SESSION_KEY = ['session']
 
+const isPrivate = (query: Query) => query.queryKey[0] === 'org' || query.queryKey[0] === 'platform'
+
 /** Descarta todo lo leído con la cuenta anterior y deja puesta la nueva. */
 function replaceSession(client: QueryClient, session: Session | null) {
   client.setQueryData(SESSION_KEY, session)
-  client.removeQueries({ predicate: (query) => query.queryKey[0] === 'org' || query.queryKey[0] === 'platform' })
+  client.removeQueries({ predicate: isPrivate })
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -41,6 +43,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     staleTime: Infinity,
   })
+
+  // Otra pestaña entró con otra cuenta: los pedidos ya salen a su nombre, así que
+  // no puede quedar a la vista nada de la anterior.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== TOKEN_KEY && event.key !== null) return
+      void client.resetQueries({ queryKey: SESSION_KEY })
+      client.removeQueries({ predicate: isPrivate })
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [client])
 
   const signIn = useCallback(
     async (userId: string) => {

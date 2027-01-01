@@ -3,6 +3,7 @@ import { notifications } from '@mantine/notifications'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useOrganization } from '@/core/auth/SessionProvider'
+import { useDraft } from '@/core/drafts'
 import { isApiError } from '@/core/http/client'
 import { addMinutes, formatLongDate, formatRelativeDate, localDateOf, localTimeOf, minutesBetween, toInstant, type LocalDate } from '@/core/time'
 import { formatPhone } from '@/core/text'
@@ -10,6 +11,7 @@ import { useServices } from '@/modules/catalog/service'
 import { PatientForm } from '@/modules/patients/components/PatientForm'
 import { patientFromQuery } from '@/modules/patients/components/PatientMatches'
 import { PatientSelector, type PatientRef } from '@/modules/patients/components/PatientSelector'
+import type { PatientInput } from '@/modules/patients/schemas'
 import { Sheet, SheetFooter } from '@/shared/Sheet'
 import { interpretText } from '../domain/interpret'
 import { appointmentTitle, CONFIRMATION_LABELS, CONTACT_LABELS, missingLabel, SYNC_LABELS } from '../domain/labels'
@@ -40,23 +42,58 @@ export function AppointmentSheet({ appointment, onClose, onMoved }: AppointmentS
   )
 }
 
+/** Solo lo que se tocó: lo demás sigue al turno, aunque otra persona lo cambie mientras tanto. */
+interface EditDraft {
+  patient?: PatientRef | null
+  /** Paciente que tenía el turno al elegir. Si después cambió, lo elegido ya no vale. */
+  overPatientId?: string | null
+  serviceId?: string
+  note?: string
+  /** Alta a medio escribir. */
+  newPatient?: Partial<PatientInput>
+}
+
 type Mode = 'view' | 'move' | 'edit' | 'new-patient' | 'cancel'
 
 function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onClose: () => void; onMoved?: (date: LocalDate) => void }) {
-  const { organization, can } = useOrganization()
+  const { organization, can, draftKey } = useOrganization()
   const tz = organization.timezone
   const { data: services = [] } = useServices()
   const update = useUpdateAppointment()
   const [current, setCurrent] = useState(initial)
-  const [mode, setMode] = useState<Mode>('view')
+  const [draft, setDraft] = useDraft<EditDraft | null>(draftKey(`turno-${initial.id}`), null)
+  // Con una edición a medias se vuelve directo a ella.
+  const [mode, setMode] = useState<Mode>(() =>
+    !draft || initial.attention !== 'scheduled' || !can('appointments.write') ? 'view' : draft.newPatient ? 'new-patient' : 'edit',
+  )
   const [slot, setSlot] = useState<SlotValue>(() => ({
     date: localDateOf(initial.start, tz), time: localTimeOf(initial.start, tz), durationMin: minutesBetween(initial.start, initial.end),
   }))
   const interpretation = interpretText(initial.originalText, services)
-  const [patient, setPatient] = useState<PatientRef | null>(initial.patient ?? null)
-  const [serviceId, setServiceId] = useState(initial.serviceId ?? '')
-  const [note, setNote] = useState(initial.administrativeNote ?? '')
-  const [query, setQuery] = useState('')
+  const currentPatientId = current.patientId ?? null
+  const chosePatient = draft?.patient !== undefined && draft.overPatientId === currentPatientId
+  const patient = (chosePatient ? draft.patient : current.patient) ?? null
+  const serviceId = draft?.serviceId ?? current.serviceId ?? ''
+  const note = draft?.note ?? current.administrativeNote ?? ''
+  const edit = (patch: EditDraft) => {
+    if (update.error) update.reset()
+    setDraft({ ...draft, ...patch })
+  }
+  const choosePatient = (next: PatientRef | null) =>
+    edit({ patient: next, overPatientId: currentPatientId, newPatient: undefined })
+  const saveEdit = (acceptWarnings = false) =>
+    save(
+      {
+        ...(chosePatient && { patientId: patient?.id ?? null }),
+        ...(draft?.serviceId !== undefined && { serviceId: serviceId || null }),
+        ...(draft?.note !== undefined && { administrativeNote: note.trim() || null }),
+        acceptWarnings,
+      },
+      () => {
+        setDraft(null)
+        setMode('view')
+      },
+    )
 
   const canWrite = can('appointments.write')
   const date = localDateOf(current.start, tz)
@@ -140,10 +177,14 @@ function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onCl
   if (mode === 'new-patient') {
     return (
       <PatientForm
-        initial={patientFromQuery(query)}
-        onCancel={() => go('edit')}
-        onDone={(created) => {
-          setPatient(created)
+        initial={draft?.newPatient}
+        onDraft={(newPatient) => edit({ newPatient })}
+        onCancel={() => {
+          edit({ newPatient: undefined })
+          go('edit')
+        }}
+        onDone={({ id, firstName, lastName, phone }) => {
+          choosePatient({ id, firstName, lastName, phone })
           go('edit')
         }}
       />
@@ -185,10 +226,12 @@ function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onCl
         <PatientSelector
           key={patient?.id ?? 'none'}
           value={patient}
-          onChange={setPatient}
+          onChange={(next) =>
+            choosePatient(next && { id: next.id, firstName: next.firstName, lastName: next.lastName, phone: next.phone })
+          }
           initialQuery={interpretation.who}
           onCreate={(q) => {
-            setQuery(q)
+            edit({ newPatient: patientFromQuery(q) })
             go('new-patient')
           }}
         />
@@ -196,7 +239,7 @@ function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onCl
           label="Servicio"
           description={!serviceId && interpretation.service ? `Por lo anotado, podría ser ${interpretation.service.name}` : undefined}
           value={serviceId}
-          onChange={(e) => setServiceId(e.currentTarget.value)}
+          onChange={(e) => edit({ serviceId: e.currentTarget.value })}
           data={[{ value: '', label: 'Sin elegir' }, ...services.map((s) => ({ value: s.id, label: s.name }))]}
         />
         <Textarea
@@ -206,20 +249,24 @@ function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onCl
           minRows={2}
           maxLength={500}
           value={note}
-          onChange={(e) => setNote(e.currentTarget.value)}
+          onChange={(e) => edit({ note: e.currentTarget.value })}
         />
-        {issue('Guardar igual', () => undefined)}
+        {issue('Guardar igual', () => saveEdit(true))}
         <SheetFooter>
           <Button
             size="lg"
             loading={update.isPending}
-            onClick={() =>
-              save({ patientId: patient?.id ?? null, serviceId: serviceId || null, administrativeNote: note.trim() || null }, () => setMode('view'))
-            }
+            onClick={() => saveEdit()}
           >
             Guardar
           </Button>
-          <Button variant="subtle" onClick={() => go('view')}>
+          <Button
+            variant="subtle"
+            onClick={() => {
+              setDraft(null)
+              go('view')
+            }}
+          >
             Volver
           </Button>
         </SheetFooter>

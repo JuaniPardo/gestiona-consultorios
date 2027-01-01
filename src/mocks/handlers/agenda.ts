@@ -1,6 +1,6 @@
 import { http } from 'msw'
 import { newId } from '@/core/ids'
-import { dayRange, isLocalDate, localDateOf, nowInstant, type Instant } from '@/core/time'
+import { dayRange, isLocalDate, localDateOf, localTimeOf, nowInstant, type Instant } from '@/core/time'
 import { checkInterval, findSlots, nearestSlots, type AvailabilityContext } from '@/modules/agenda/domain/availability'
 import { completenessOf } from '@/modules/agenda/domain/completeness'
 import { appointmentInputSchema, appointmentPatchSchema } from '@/modules/agenda/schemas'
@@ -9,11 +9,13 @@ import type {
   Appointment,
   AppointmentView,
   AvailabilityResult,
+  AvailabilityWarning,
   CalendarEvent,
   CalendarEventView,
   DayPart,
   SlotTakenDetails,
 } from '@/modules/agenda/types'
+import { patientName } from '@/modules/patients/types'
 import { db, getSettings } from '../db'
 import { authorize, createOnce, exclusive, HttpProblem, parseBody, respond, respondWrite, type Access } from './http'
 import { findPatient } from './patients'
@@ -122,12 +124,38 @@ async function availabilityContext(
   }
 }
 
-/** Última comprobación, dentro del mismo bloqueo que guarda. */
-async function assertAvailable(
+/** Otros turnos vigentes de la misma paciente ese día: puede ser el mismo, anotado dos veces. */
+export async function sameDayAppointments(
+  access: Access,
+  slot: Pick<Appointment, 'start' | 'patientId'> & { id?: string },
+): Promise<Appointment[]> {
+  if (!slot.patientId) return []
+  const tz = access.organization.timezone
+  const day = dayRange(localDateOf(slot.start, tz), tz)
+  return (await appointmentsIn(access.organization.id, day.from, day.to)).filter(
+    (a) => a.id !== slot.id && a.patientId === slot.patientId && a.attention !== 'cancelled',
+  )
+}
+
+async function samePatientWarnings(access: Access, slot: Parameters<typeof sameDayAppointments>[1]): Promise<AvailabilityWarning[]> {
+  const others = await toViews(await sameDayAppointments(access, slot))
+  return others.map((a) => ({
+    kind: 'same_patient',
+    message: `${patientName(a.patient!)} ya tiene turno ese día: ${localTimeOf(a.start, access.organization.timezone)}, ${a.serviceName ?? (a.originalText || 'sin servicio')}`,
+  }))
+}
+
+const assertAccepted = (warnings: AvailabilityWarning[], acceptWarnings: boolean) => {
+  if (warnings.length && !acceptWarnings) {
+    throw new HttpProblem('availability_warning', 'Revisá este horario antes de reservar', { warnings })
+  }
+}
+
+/** Última comprobación, dentro del mismo bloqueo que guarda. Devuelve lo que hay que advertir. */
+async function assertFree(
   access: Access,
   slot: Pick<Appointment, 'professionalId' | 'start' | 'end'> & { id?: string },
-  acceptWarnings: boolean,
-) {
+): Promise<AvailabilityWarning[]> {
   const tz = access.organization.timezone
   const date = localDateOf(slot.start, tz)
   const week = dayRange(date, tz, 7)
@@ -140,15 +168,23 @@ async function assertAvailable(
     const details: SlotTakenDetails = { alternatives: nearestSlots(free, slot.start, tz) }
     throw new HttpProblem('slot_taken', 'Ese horario ya está ocupado', details)
   }
-  if (warnings.length && !acceptWarnings) {
-    throw new HttpProblem('availability_warning', 'Revisá este horario antes de reservar', { warnings })
-  }
+  return warnings
 }
 
 export async function assertService(orgId: string, serviceId: string | null | undefined) {
   if (!serviceId) return
   const service = await db.services.get(serviceId)
   if (service?.organizationId !== orgId) throw new HttpProblem('validation', 'Elegí un servicio de este consultorio')
+}
+
+/** Cambiar de quién es un turno: nunca si ya se atendió, ni dejándolo sin ningún dato. */
+export function assertPatientChange(current: Appointment, patientId: string | undefined) {
+  if (current.patientId && (current.attention === 'in_consultation' || current.attention === 'attended')) {
+    throw new HttpProblem('validation', 'Ya se registró la atención: no se puede cambiar la paciente')
+  }
+  if (!patientId && !current.originalText) {
+    throw new HttpProblem('validation', 'Este turno no tiene nada anotado: sin paciente no se sabría de quién es. Elegí otra paciente.')
+  }
 }
 
 export const agendaHandlers = [
@@ -246,7 +282,7 @@ export const agendaHandlers = [
         createOnce(orgId, request, db.appointments, async (): Promise<Appointment> => {
           if (input.patientId) await findPatient(orgId, input.patientId)
           await assertService(orgId, input.serviceId)
-          await assertAvailable(access, input, acceptWarnings)
+          assertAccepted([...(await assertFree(access, input)), ...(await samePatientWarnings(access, input))], acceptWarnings)
           const now = nowInstant()
           return {
             id: newId(), organizationId: orgId, ...input, origin: 'app', confirmation: 'not_requested',
@@ -287,11 +323,19 @@ export const agendaHandlers = [
         await assertService(orgId, changes.serviceId)
         const moved = pending.some((k) => k === 'start' || k === 'end' || k === 'professionalId')
         const reactivated = current.attention === 'cancelled' && next.attention !== 'cancelled'
-        if ((moved || reactivated) && next.attention !== 'cancelled') {
-          await assertAvailable(access, next, acceptWarnings)
+        const changesPatient = pending.includes('patientId')
+        if (changesPatient) assertPatientChange(current, next.patientId)
+        if (next.attention !== 'cancelled') {
+          const tz = access.organization.timezone
+          const changesDay = localDateOf(next.start, tz) !== localDateOf(current.start, tz)
+          const warnings = moved || reactivated ? await assertFree(access, next) : []
+          if (changesPatient || changesDay || reactivated) warnings.push(...(await samePatientWarnings(access, next)))
+          assertAccepted(warnings, acceptWarnings)
         }
+        // Lo que confirmó una persona no vale para otra.
+        if (changesPatient && current.patientId && !changes.confirmation) next.confirmation = 'not_requested'
         // Quien confirmó lo hizo para el horario anterior: hay que volver a preguntar.
-        if (pending.includes('start') && current.confirmation === 'confirmed' && !changes.confirmation) {
+        if (pending.includes('start') && next.confirmation === 'confirmed' && !changes.confirmation) {
           next.confirmation = 'pending'
         }
         next.version = current.version + 1

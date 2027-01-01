@@ -11,7 +11,7 @@ import type { PlanChangeInput } from '../schemas'
 import { useChangePlan } from '../service'
 import type { ClinicalRecord, EncounterView, PlanStep, PlanStepStatus } from '../types'
 import classes from './clinical.module.css'
-import { PlanStepForm } from './PlanStepForm'
+import { PlanStepForm, type PlanStepDraft } from './PlanStepForm'
 
 /** Primero lo que falta hacer: es lo que se viene a buscar. */
 const GROUPS: { status: PlanStepStatus; icon: LucideIcon }[] = [
@@ -27,6 +27,8 @@ export function PlanPanel({ record, patientId }: { record: ClinicalRecord; patie
   const tz = organization.timezone
   const canWrite = can('clinical_records.write')
   const [panel, setPanel] = useState<Panel | null>(null)
+  // Cerrar el panel sin querer no borra lo escrito. Solo en memoria, por ser clínico.
+  const [drafts, setDrafts] = useState<Record<string, PlanStepDraft | undefined>>({})
   const [showHistory, setShowHistory] = useState(false)
   const change = useChangePlan(patientId)
 
@@ -144,6 +146,8 @@ export function PlanPanel({ record, patientId }: { record: ClinicalRecord; patie
             patientId={patientId}
             baseRevision={current?.revision ?? 0}
             step={panel.type === 'edit' ? panel.step : undefined}
+            draft={drafts[panel.type === 'edit' ? panel.step.id : 'add']}
+            onDraft={(draft) => setDrafts((all) => ({ ...all, [panel.type === 'edit' ? panel.step.id : 'add']: draft }))}
             onDone={() => setPanel(null)}
           />
         )}

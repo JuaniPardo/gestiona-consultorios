@@ -2,6 +2,7 @@ import { Alert, Button, Stack, Text, TextInput, Textarea } from '@mantine/core'
 import { useRef, useState, type FormEvent } from 'react'
 import { isApiError } from '@/core/http/client'
 import { newId } from '@/core/ids'
+import { Fields } from '@/shared/Fields'
 import { SheetFooter } from '@/shared/Sheet'
 import { patientInputSchema, type PatientInput } from '../schemas'
 import { useCreatePatient, useUpdatePatient } from '../service'
@@ -33,10 +34,13 @@ export function PatientForm({ patient, initial, onDone, onCancel, onDraft }: Pat
     ...initial,
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [version, setVersion] = useState(patient?.version)
   const idempotencyKey = useRef(newId())
   const create = useCreatePatient()
   const update = useUpdatePatient()
   const { isPending, error, reset } = patient ? update : create
+  // Sin respuesta no se sabe si la ficha quedó creada: solo cabe repetir lo mismo.
+  const locked = !patient && isApiError(error, 'network')
 
   const set = (name: keyof PatientInput) => (event: { currentTarget: { value: string } }) => {
     const next = { ...values, [name]: event.currentTarget.value }
@@ -52,9 +56,20 @@ export function PatientForm({ patient, initial, onDone, onCancel, onDraft }: Pat
       setErrors(Object.fromEntries(result.error.issues.map((i) => [i.path.join('.'), i.message])))
       return
     }
-    const options = { onSuccess: onDone }
-    if (patient) update.mutate({ id: patient.id, version: patient.version, input: values }, options)
-    else create.mutate({ input: values, idempotencyKey: idempotencyKey.current, acceptDuplicates }, options)
+    if (patient) {
+      update.mutate(
+        { id: patient.id, version: version!, input: values },
+        {
+          onSuccess: onDone,
+          // Lo escrito queda; si la persona insiste, se guarda sobre la versión vigente.
+          onError: (e) => {
+            if (isApiError(e, 'version_mismatch')) setVersion((e.details as { current: Patient }).current.version)
+          },
+        },
+      )
+    } else {
+      create.mutate({ input: values, idempotencyKey: idempotencyKey.current, acceptDuplicates }, { onSuccess: onDone })
+    }
   }
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -69,7 +84,7 @@ export function PatientForm({ patient, initial, onDone, onCancel, onDraft }: Pat
 
   return (
     <form onSubmit={submit} noValidate style={{ display: 'contents' }}>
-      <Stack gap="md">
+      <Fields disabled={locked || isPending}>
         <TextInput label="Nombre" value={values.firstName} onChange={set('firstName')} error={errors.firstName} autoComplete="off" />
         <TextInput label="Apellido" description="Podés completarlo después" value={values.lastName} onChange={set('lastName')} error={errors.lastName} autoComplete="off" />
         <TextInput label="Teléfono" type="tel" inputMode="tel" value={values.phone} onChange={set('phone')} error={errors.phone} autoComplete="off" />
@@ -87,7 +102,7 @@ export function PatientForm({ patient, initial, onDone, onCancel, onDraft }: Pat
             />
           </>
         )}
-      </Stack>
+      </Fields>
 
       {duplicates ? (
         <Alert color="warning" role="alert" title="Ya hay una ficha parecida">
@@ -103,15 +118,21 @@ export function PatientForm({ patient, initial, onDone, onCancel, onDraft }: Pat
         </Alert>
       ) : (
         error && (
-          <Alert color="danger" role="alert">
-            {isApiError(error) ? error.message : 'No se pudo guardar. Probá de nuevo.'}
+          <Alert color={locked ? 'warning' : 'danger'} role="alert" title={locked ? 'No sabemos si se guardó' : undefined}>
+            {locked
+              ? 'Se cortó la conexión. Tocá «Reintentar»: si ya estaba guardada, no se va a duplicar.'
+              : isApiError(error, 'version_mismatch')
+                ? 'Alguien cambió esta ficha mientras la editabas. Lo que escribiste sigue acá: revisalo y guardá otra vez para reemplazarla.'
+                : isApiError(error)
+                  ? error.message
+                  : 'No se pudo guardar. Probá de nuevo.'}
           </Alert>
         )
       )}
 
       <SheetFooter>
         <Button type="submit" size="lg" loading={isPending}>
-          {patient ? 'Guardar cambios' : 'Crear paciente'}
+          {patient ? 'Guardar cambios' : locked ? 'Reintentar' : 'Crear paciente'}
         </Button>
         <Button variant="subtle" onClick={onCancel}>
           Volver

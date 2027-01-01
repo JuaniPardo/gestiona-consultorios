@@ -82,7 +82,7 @@ function PatientRecord({ patientId }: { patientId: string }) {
       )}
 
       <Sheet opened={editing} onClose={() => setEditing(false)} title="Editar datos">
-        <PatientForm key={patient.version} patient={patient} onDone={() => setEditing(false)} onCancel={() => setEditing(false)} />
+        <PatientForm patient={patient} onDone={() => setEditing(false)} onCancel={() => setEditing(false)} />
       </Sheet>
     </>
   )

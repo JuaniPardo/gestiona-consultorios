@@ -29,10 +29,14 @@ Diferencias conocidas: la demo usa `PATCH` para confirmación y atención, enví
 - **Fechas.** Los turnos viajan en UTC. Mostrar y calcular siempre con `organization.timezone` y `core/time.ts`.
 - **Permisos.** `useOrganization().can('…')` para mostrar; `authorize()` en cada handler para decidir.
 - **Caché.** Toda clave empieza con `orgKeys`, así nada se mezcla entre organizaciones.
-- **Altas.** Generar la clave de idempotencia al abrir el formulario y repetirla en cada reintento.
+- **Altas.** Generar la clave de idempotencia al abrir el formulario y repetirla en cada reintento. Ante un corte
+  (`network`) bloquear los campos y ofrecer solo «Reintentar»: la misma clave con otros datos se rechaza.
 - **Cambios.** Enviar `version`. Un `version_mismatch` trae la versión vigente en `details.current`.
 - **Borradores.** `useDraft(draftKey('…'), inicial)` guarda en cada cambio y vence a las 12 horas. Solo para datos
   administrativos, nunca clínicos.
+- **Identidad.** Lo elegido y sin guardar recuerda qué paciente tenía el turno (`overPatientId`); si cambió, no vale.
+  Cambiar la paciente descarta la confirmación. Un turno sin texto no puede quedarse sin paciente.
+- **Dos turnos el mismo día.** Reservar, mover o vincular avisa con `availability_warning` (`same_patient`).
 - **Marca.** Usar `brand`, `success`, `warning`, `danger`, `info` y las variables `--gc-*`. Ningún color fijo.
 - **Completitud.** Se calcula con `completenessOf`. Completar un turno no confirma la asistencia.
 
@@ -42,8 +46,14 @@ Diferencias conocidas: la demo usa `PATCH` para confirmación y atención, enví
   autorización con motivo. Cada solicitud lo comprueba. El resto del equipo ve solo los datos administrativos.
 - **Plan.** Cada cambio crea una revisión y conserva las anteriores. Un paso es conversado, acordado o realizado.
   «Realizado» exige elegir una visita con un procedimiento registrado. Acordar no reserva ni crea pendientes.
-- **Lo escrito sin guardar** queda solo en memoria. No usar `useDraft` con contenido clínico.
+- **Lo escrito sin guardar** queda solo en memoria, y se recupera si se cierra el panel sin querer. No usar `useDraft` con contenido clínico.
 - **Todavía no está:** registrar o corregir visitas, cargar alertas, seguimientos y fotos.
+
+## Recorridos automáticos
+
+`npm run test:e2e` prueba en tamaño iPhone y MacBook los recorridos U01 a U08 de la guía (`e2e/guia.spec.ts`) y los
+errores críticos (`e2e/cuidados.spec.ts`). La fecha está fija en el 6 de enero de 2027. GitHub los corre también en
+WebKit, el motor de Safari; eso no reemplaza la prueba en los equipos reales.
 
 ## Sumar un módulo
 

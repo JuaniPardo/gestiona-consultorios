@@ -92,10 +92,21 @@ export async function authorize(request: Req, orgId: unknown, permission: Permis
 }
 
 export async function parseBody<T extends z.ZodType>(request: Req, schema: T): Promise<z.output<T>> {
-  const result = schema.safeParse(await request.json().catch(() => null))
+  // Se lee de una copia: las altas vuelven a leer el cuerpo para comparar reintentos.
+  const result = schema.safeParse(await request.clone().json().catch(() => null))
   if (result.success) return result.data
   const fields = Object.fromEntries(result.error.issues.map((i) => [i.path.join('.'), i.message]))
   throw new HttpProblem('validation', result.error.issues[0]?.message ?? 'Revisá los datos', { fields })
+}
+
+/** Lo que cambia entre un intento y su reintento sin que cambie el pedido. */
+const ATTEMPT_FIELDS = new Set(['acceptWarnings', 'acceptDuplicates', 'baseRevision'])
+
+/** Contenido del pedido, para reconocer una clave reutilizada con otros datos. */
+async function contentOf(request: Req): Promise<string> {
+  return JSON.stringify(await request.json().catch(() => null), (key, value: unknown) =>
+    ATTEMPT_FIELDS.has(key) ? undefined : value,
+  )
 }
 
 let queue: Promise<unknown> = Promise.resolve()
@@ -112,7 +123,10 @@ export function exclusive<T>(operation: () => Promise<T>): Promise<T> {
   return result
 }
 
-/** Repetir un alta con la misma clave devuelve el primer resultado. Llamar dentro de `exclusive`. */
+/**
+ * Repetir un alta con la misma clave devuelve el primer resultado. Con otros
+ * datos se rechaza: si no, lo nuevo se perdería sin aviso. Llamar dentro de `exclusive`.
+ */
 export async function createOnce<T extends { id: string }>(
   orgId: string,
   request: Req,
@@ -123,11 +137,17 @@ export async function createOnce<T extends { id: string }>(
   if (!header) throw new HttpProblem('validation', 'Falta la clave de idempotencia')
   const key = `${orgId}:${new URL(request.url).pathname}:${header}`
   const previous = await db.idempotency.get(key)
-  if (previous) return previous.body as T
+  const content = await contentOf(request)
+  if (previous) {
+    if (previous.content !== content) {
+      throw new HttpProblem('validation', 'Esto ya se había guardado con otros datos. Revisá lo guardado antes de repetirlo.')
+    }
+    return previous.body as T
+  }
   const body = await build()
   await db.transaction('rw', table, db.idempotency, async () => {
     await table.put(body)
-    await db.idempotency.add({ key, body })
+    await db.idempotency.add({ key, content, body })
   })
   return body
 }

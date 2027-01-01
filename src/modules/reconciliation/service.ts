@@ -20,8 +20,8 @@ export const reconciliationApi = {
     request<ReconciliationWeek>(`/organizations/${orgId}/reconciliation`, { query: range, signal }),
   complete: (orgId: string, id: string, body: Completion) =>
     request<AppointmentView>(`${appointmentPath(orgId, id)}/complete`, { method: 'POST', body }),
-  unlink: (orgId: string, id: string, version: number) =>
-    request<AppointmentView>(`${appointmentPath(orgId, id)}/unlink`, { method: 'POST', body: { version } }),
+  unlink: (orgId: string, id: string, version: number, serviceId?: string) =>
+    request<AppointmentView>(`${appointmentPath(orgId, id)}/unlink`, { method: 'POST', body: { version, serviceId } }),
   googleEvent: (orgId: string, id: string, signal?: AbortSignal) =>
     request<GoogleEventView>(`${appointmentPath(orgId, id)}/google-event`, { signal }),
   classify: (orgId: string, eventId: string, as: 'block' | 'appointment' | null) =>
@@ -88,7 +88,9 @@ export const useCompleteAppointment = () =>
   useOrgMutation((orgId, v: { id: string; body: Completion }) => reconciliationApi.complete(orgId, v.id, v.body))
 
 export const useUnlinkAppointment = () =>
-  useOrgMutation((orgId, v: { id: string; version: number }) => reconciliationApi.unlink(orgId, v.id, v.version))
+  useOrgMutation((orgId, v: { id: string; version: number; serviceId?: string }) =>
+    reconciliationApi.unlink(orgId, v.id, v.version, v.serviceId),
+  )
 
 export const useClassifyEvent = () =>
   useOrgMutation((orgId, v: { eventId: string; as: 'block' | 'appointment' | null }) =>

@@ -101,6 +101,8 @@ export function WeekCalendar(props: WeekCalendarProps) {
             {event.extendedProps.detail && <span>{event.extendedProps.detail}</span>}
           </div>
         )}
+        // La franja «Día» es para eventos de todo el día: un turno siempre tiene hora.
+        eventAllow={(span) => !span.allDay}
         eventClick={({ event }) => event.extendedProps.appointment && onOpen(event.extendedProps.appointment)}
         eventChange={({ event, revert }) =>
           onMove(

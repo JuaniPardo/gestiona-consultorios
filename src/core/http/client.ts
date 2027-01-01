@@ -41,7 +41,7 @@ export class ApiError extends Error {
 export const isApiError = (error: unknown, code?: ApiErrorCode): error is ApiError =>
   error instanceof ApiError && (!code || error.code === code)
 
-const TOKEN_KEY = 'gc:token'
+export const TOKEN_KEY = 'gc:token'
 export const authToken = {
   get: () => localStorage.getItem(TOKEN_KEY),
   set: (token: string) => localStorage.setItem(TOKEN_KEY, token),

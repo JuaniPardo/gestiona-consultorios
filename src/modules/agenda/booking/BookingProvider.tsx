@@ -1,14 +1,16 @@
+import { Button, Modal, Stack, Text } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { createContext, use, useCallback, useMemo, useState, type ReactNode } from 'react'
+import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useOrganization } from '@/core/auth/SessionProvider'
-import { readDraft, writeDraft } from '@/core/drafts'
-import { formatRelativeDate, isLocalDate, localDateOf, localTimeOf, today } from '@/core/time'
+import { DRAFTS_CLEARED, readDraft, writeDraft } from '@/core/drafts'
+import { formatRelativeDate, isLocalDate, localDateOf, localTimeOf, today, type LocalDate } from '@/core/time'
+import { patientName } from '@/modules/patients/types'
 import { Sheet } from '@/shared/Sheet'
 import { appointmentTitle } from '../domain/labels'
 import type { AppointmentView } from '../types'
 import { BookingForm } from './BookingForm'
-import { createDraft, hasContent, type BookingDraft, type BookingPrefill } from './draft'
+import { createDraft, draftName, hasContent, type BookingDraft, type BookingPrefill } from './draft'
 
 interface BookingContextValue {
   /** Abre la reserva rápida. Un horario nuevo se aplica al borrador pendiente. */
@@ -49,6 +51,15 @@ export function BookingProvider({ children }: { children: ReactNode }) {
     [key],
   )
 
+  useEffect(() => {
+    const forget = () => setState({ draft: null, opened: false })
+    window.addEventListener(DRAFTS_CLEARED, forget)
+    return () => window.removeEventListener(DRAFTS_CLEARED, forget)
+  }, [])
+
+  /** Pedido de agendar a una paciente cuando hay otra reserva a medias: se pregunta, nunca se mezclan. */
+  const [conflict, setConflict] = useState<{ date: LocalDate; prefill: BookingPrefill } | null>(null)
+
   const openBooking = useCallback(
     (prefill: BookingPrefill = {}) => {
       // Sin fecha indicada, usar el día que se está mirando.
@@ -56,6 +67,9 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       const base = today(tz)
       const date = isLocalDate(viewed) && viewed >= base ? viewed : base
       const current = state.draft
+      if (current && hasContent(current) && prefill.patient && current.patient?.id !== prefill.patient.id) {
+        return setConflict({ date, prefill })
+      }
       const next = current && hasContent(current) ? { ...current, ...(current.uncertain ? {} : prefill) } : createDraft(date, prefill)
       store(next, true)
     },
@@ -91,6 +105,36 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       <Sheet opened={state.opened && state.draft !== null} onClose={close} title={state.draft?.newPatient ? 'Nueva paciente' : 'Agendar'}>
         {state.draft && <BookingForm draft={state.draft} onChange={(draft) => store(draft, true)} onDone={done} />}
       </Sheet>
+      <Modal opened={conflict !== null} onClose={() => setConflict(null)} title="Tenés otra reserva sin terminar" centered>
+        {conflict && state.draft && (
+          <Stack gap="sm">
+            <Text>
+              {state.draft.uncertain
+                ? `No sabemos si la reserva de «${draftName(state.draft)}» se guardó. Resolvela antes de agendar a ${patientName(conflict.prefill.patient!)}.`
+                : `Es la de «${draftName(state.draft)}». Para agendar a ${patientName(conflict.prefill.patient!)} hay que terminarla o descartarla.`}
+            </Text>
+            <Button
+              onClick={() => {
+                setConflict(null)
+                store(state.draft, true)
+              }}
+            >
+              Terminar esa reserva
+            </Button>
+            {!state.draft.uncertain && (
+              <Button
+                variant="default"
+                onClick={() => {
+                  setConflict(null)
+                  store(createDraft(conflict.date, conflict.prefill), true)
+                }}
+              >
+                Descartarla y agendar
+              </Button>
+            )}
+          </Stack>
+        )}
+      </Modal>
     </BookingContext>
   )
 }

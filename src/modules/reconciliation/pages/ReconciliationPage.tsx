@@ -141,7 +141,7 @@ function WeekTable({ week, onNextWeek }: { week: string; onNextWeek: () => void 
             id: a.id,
             body: { version: a.version, patientId: previous.patientId, serviceId: previous.serviceId, acceptSameDay: true },
           })
-        : unlink.mutateAsync({ id: a.id, version: a.version }),
+        : unlink.mutateAsync({ id: a.id, version: a.version, serviceId: previous?.serviceId }),
     )
     if (!undone) return
     before.current.delete(a.id)

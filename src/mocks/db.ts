@@ -30,6 +30,8 @@ interface MetaRow {
 
 interface IdempotencyRow {
   key: string
+  /** Contenido del primer pedido con esta clave. */
+  content: string
   body: unknown
 }
 

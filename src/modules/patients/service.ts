@@ -51,7 +51,8 @@ export function useCreatePatient() {
   return useMutation({
     mutationFn: (v: { input: PatientInput; idempotencyKey: string; acceptDuplicates?: boolean }) =>
       patientsApi.create(organization.id, v.input, v),
-    onSuccess: () => client.invalidateQueries({ queryKey: orgKeys.patients(organization.id) }),
+    // También al fallar: una respuesta perdida puede haberse guardado igual.
+    onSettled: () => client.invalidateQueries({ queryKey: orgKeys.patients(organization.id) }),
   })
 }
 
@@ -61,7 +62,7 @@ export function useUpdatePatient() {
   return useMutation({
     mutationFn: (v: { id: string; version: number; input: PatientInput }) =>
       patientsApi.update(organization.id, v.id, v.version, v.input),
-    onSuccess: () =>
+    onSettled: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: orgKeys.patients(organization.id) }),
         // Los turnos muestran el nombre de la paciente.

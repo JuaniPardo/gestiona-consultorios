@@ -6,6 +6,8 @@ import { useCallback, useState } from 'react'
  * Solo para datos administrativos: nunca guardar acá contenido clínico.
  */
 const PREFIX = 'gc:draft:'
+/** Avisa a quien tenga un borrador en pantalla que ya no existe. */
+export const DRAFTS_CLEARED = 'gc:drafts-cleared'
 const MAX_AGE_MS = 12 * 60 * 60 * 1000
 
 interface Stored<T> {
@@ -40,6 +42,7 @@ export function writeDraft<T>(key: string, value: T | null): void {
 
 export function clearDrafts(): void {
   for (const key of Object.keys(localStorage)) if (key.startsWith(PREFIX)) localStorage.removeItem(key)
+  window.dispatchEvent(new Event(DRAFTS_CLEARED))
 }
 
 /** Incluir siempre usuario y organización en `key`: ver `useDraftKey`. */

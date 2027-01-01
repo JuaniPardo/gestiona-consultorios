@@ -1,7 +1,7 @@
 import { CirclePlus } from 'lucide-react'
 import { Fragment } from 'react'
 import { Outlet, NavLink } from 'react-router'
-import { useActiveMembership, useOrganization } from '@/core/auth/SessionProvider'
+import { useActiveMembership, useOrganization, useSession } from '@/core/auth/SessionProvider'
 import { ROLE_LABELS } from '@/core/auth/permissions'
 import { BrandProvider } from '@/core/theme/BrandProvider'
 import { BookingProvider, useBooking } from '@/modules/agenda/booking/BookingProvider'
@@ -11,12 +11,14 @@ import classes from './OrganizationLayout.module.css'
 import { NAVIGATION } from './navigation'
 
 export function OrganizationLayout() {
+  const { session } = useSession()
   const membership = useActiveMembership()
   // La dirección puede nombrar una institución ajena: no confirmar que existe.
   if (!membership) return <NoAccessState />
   return (
     <BrandProvider branding={membership.organization.branding}>
-      <BookingProvider key={membership.organization.id}>
+      {/* Por cuenta e institución: la reserva sin terminar nunca pasa de una a otra. */}
+      <BookingProvider key={`${session?.user.id}:${membership.organization.id}`}>
         <Shell />
       </BookingProvider>
     </BrandProvider>

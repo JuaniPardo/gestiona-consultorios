@@ -67,6 +67,9 @@ export const patientHandlers = [
       const { version, ...input } = await parseBody(request, updateSchema)
       return exclusive(async () => {
         const current = await findPatient(organization.id, String(params.id))
+        // Reintento de un cambio que ya se aplicó: devolver lo guardado.
+        const fields = Object.keys(patientInputSchema.shape) as (keyof typeof input)[]
+        if (fields.every((field) => current[field] === input[field])) return current
         if (current.version !== version) {
           throw new HttpProblem('version_mismatch', 'La ficha cambió mientras la editabas', { current })
         }

@@ -15,6 +15,8 @@ import { ServiceSelect } from './ServiceSelect'
 /** Lo elegido en la fila y todavía sin guardar. */
 export interface RowDraft {
   patient?: PatientOption
+  /** Paciente que tenía el turno al elegir. Si después cambió, lo elegido ya no vale. */
+  overPatientId?: string | null
   serviceId?: string
 }
 
@@ -35,7 +37,9 @@ interface AppointmentRowProps {
 }
 
 export function AppointmentRow(props: AppointmentRowProps) {
-  const { appointment: a, services, draft, onDraft, isSaving, error, onSave, onUndo } = props
+  const { appointment: a, services, onDraft, isSaving, error, onSave, onUndo } = props
+  const { patient: chosen, overPatientId, ...rest } = props.draft
+  const draft: RowDraft = chosen && overPatientId === (a.patientId ?? null) ? props.draft : rest
   const { timezone } = useOrganization().organization
   const row = useRef<HTMLTableRowElement>(null)
   const [creating, setCreating] = useState<string | null>(null)
@@ -60,7 +64,7 @@ export function AppointmentRow(props: AppointmentRowProps) {
   })
   const choosePatient = (next: PatientOption) => {
     focusNext.current = true
-    onDraft({ ...draft, patient: next })
+    onDraft({ ...draft, patient: next, overPatientId: a.patientId ?? null })
   }
   const chooseService = (next: string) => {
     focusNext.current = true
