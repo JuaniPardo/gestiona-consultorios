@@ -7,6 +7,7 @@ export type Permission =
   | 'patients.read'
   | 'patients.write'
   | 'contact.manage'
+  | 'follow_ups.coordinate'
   | 'clinical_records.read'
   | 'clinical_records.write'
   | 'clinical_photos.read'
@@ -25,6 +26,7 @@ const SCHEDULING: Permission[] = [
   'patients.read',
   'patients.write',
   'contact.manage',
+  'follow_ups.coordinate',
 ]
 
 /** Matriz fija de la sección 13 de la guía. Denegar por defecto. */
