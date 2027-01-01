@@ -1,13 +1,15 @@
 import { nowInstant, today } from '@/core/time'
 import { db } from '../db'
 import { buildSeed } from './build'
+import { addClinicalData } from './clinical'
 import { CORVERA } from './corvera'
 
 /** Subir al cambiar los datos de ejemplo: cada navegador los regenera al abrir. */
-const SEED_VERSION = 1
+const SEED_VERSION = 3
 
 export async function resetDemo(): Promise<void> {
-  const data = buildSeed(today(CORVERA.timezone), nowInstant())
+  const now = nowInstant()
+  const data = addClinicalData(buildSeed(today(CORVERA.timezone), now), today(CORVERA.timezone), now)
   await db.transaction('rw', db.tables, async () => {
     for (const table of db.tables) await table.clear()
     await db.organizations.add(CORVERA)
@@ -19,6 +21,10 @@ export async function resetDemo(): Promise<void> {
     await db.appointments.bulkAdd(data.appointments)
     await db.calendarSources.bulkAdd(data.calendarSources)
     await db.calendarEvents.bulkAdd(data.calendarEvents)
+    await db.encounters.bulkAdd(data.encounters)
+    await db.initialSummaries.bulkAdd(data.initialSummaries)
+    await db.clinicalAlerts.bulkAdd(data.clinicalAlerts)
+    await db.planRevisions.bulkAdd(data.planRevisions)
     await db.meta.add({ key: 'seedVersion', value: SEED_VERSION })
   })
 }

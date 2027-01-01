@@ -1,0 +1,172 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  margin: -8px -16px 16px;
+  padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--gc-background);
+  border-bottom: 1px solid var(--gc-divider);
+}
+
+.identity {
+  flex: 1;
+  min-width: 0;
+}
+
+.identity h1 {
+  font-size: 26px;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.identity p {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--gc-text-muted);
+}
+
+.columns {
+  display: grid;
+  gap: 32px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.block > h2,
+.block > header h2 {
+  margin: 0;
+  font-family: var(--mantine-font-family);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.block > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.group h3 {
+  margin: 16px 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mantine-font-family);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.group[data-status='done'] h3 svg {
+  color: var(--mantine-color-success-6);
+}
+
+.group[data-status='agreed'] h3 svg {
+  color: var(--mantine-color-brand-6);
+}
+
+.group[data-status='discussed'] h3 svg {
+  color: var(--gc-text-muted);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  padding: 8px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+  border-top: 1px solid var(--gc-divider);
+}
+
+.step p,
+.facts p {
+  margin: 0;
+}
+
+.muted {
+  font-size: 14px;
+  color: var(--gc-text-muted);
+}
+
+.surface {
+  padding: 16px;
+  background: var(--gc-surface);
+  border: 1px solid var(--gc-divider);
+  border-radius: 12px;
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+}
+
+.facts dt {
+  font-size: 14px;
+  color: var(--gc-text-muted);
+}
+
+.facts dd {
+  margin: 2px 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.changes {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.visitTitle {
+  display: block;
+  font-weight: 600;
+}
+
+.next {
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.next button {
+  flex: none;
+}
+
+.menuItem {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+@media (min-width: 62em) {
+  .header {
+    margin: -24px -32px 24px;
+    padding: 16px 32px;
+  }
+
+  .identity h1 {
+    font-size: 32px;
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+    align-items: start;
+  }
+}
