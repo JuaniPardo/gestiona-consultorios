@@ -70,6 +70,15 @@ export const formatShortDate = (date: LocalDate): string =>
 
 export const formatMonth = (date: LocalDate): string => capitalize(dayjs.utc(date).locale('es').format('MMMM YYYY'))
 
+/** «4 al 10 de enero». Nombra ambos meses si cambia, y el año si no es el actual. */
+export const formatWeek = (weekStart: LocalDate): string => {
+  const from = dayjs.utc(weekStart).locale('es')
+  const to = from.add(6, 'day')
+  const start = from.year() !== to.year() ? 'D [de] MMMM [de] YYYY' : from.month() !== to.month() ? 'D [de] MMMM' : 'D'
+  const end = from.year() !== to.year() || to.year() !== dayjs().year() ? 'D [de] MMMM [de] YYYY' : 'D [de] MMMM'
+  return `${from.format(start)} al ${to.format(end)}`
+}
+
 /** «Hoy», «Mañana» o la fecha corta. */
 export const formatRelativeDate = (date: LocalDate, tz: string): string => {
   const base = today(tz)

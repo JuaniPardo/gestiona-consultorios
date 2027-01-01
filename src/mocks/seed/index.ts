@@ -2,9 +2,10 @@ import { nowInstant, today } from '@/core/time'
 import { db } from '../db'
 import { buildSeed } from './build'
 import { CORVERA } from './corvera'
+import { buildGoogleEvents } from './google'
 
 /** Subir al cambiar los datos de ejemplo: cada navegador los regenera al abrir. */
-const SEED_VERSION = 1
+const SEED_VERSION = 2
 
 export async function resetDemo(): Promise<void> {
   const data = buildSeed(today(CORVERA.timezone), nowInstant())
@@ -19,6 +20,7 @@ export async function resetDemo(): Promise<void> {
     await db.appointments.bulkAdd(data.appointments)
     await db.calendarSources.bulkAdd(data.calendarSources)
     await db.calendarEvents.bulkAdd(data.calendarEvents)
+    await db.googleEvents.bulkAdd(buildGoogleEvents(data, CORVERA))
     await db.meta.add({ key: 'seedVersion', value: SEED_VERSION })
   })
 }

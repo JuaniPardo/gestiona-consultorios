@@ -4,6 +4,7 @@ import type { Organization } from '@/core/organization/types'
 import type { Appointment, CalendarEvent, CalendarSource } from '@/modules/agenda/types'
 import type { Professional, Service } from '@/modules/catalog/types'
 import type { Patient } from '@/modules/patients/types'
+import type { GoogleEvent } from '@/modules/reconciliation/types'
 
 export interface MembershipRow {
   userId: string
@@ -31,6 +32,16 @@ interface IdempotencyRow {
   body: unknown
 }
 
+/** Qué decidió una persona sobre un evento suelto del calendario del consultorio. */
+export interface EventClassificationRow {
+  eventId: string
+  organizationId: string
+  as: 'block' | 'appointment'
+  /** Evento tal como estaba, para poder deshacer. */
+  event: CalendarEvent
+  appointmentId?: string
+}
+
 /** Base del prototipo. Vive en este navegador y solo admite datos ficticios. */
 export class DemoDatabase extends Dexie {
   organizations!: EntityTable<Organization, 'id'>
@@ -42,6 +53,8 @@ export class DemoDatabase extends Dexie {
   appointments!: EntityTable<Appointment, 'id'>
   calendarSources!: EntityTable<CalendarSource, 'id'>
   calendarEvents!: EntityTable<CalendarEvent, 'id'>
+  googleEvents!: EntityTable<GoogleEvent, 'id'>
+  eventClassifications!: EntityTable<EventClassificationRow, 'eventId'>
   idempotency!: EntityTable<IdempotencyRow, 'key'>
   meta!: EntityTable<MetaRow, 'key'>
 
@@ -59,6 +72,11 @@ export class DemoDatabase extends Dexie {
       calendarEvents: 'id, [organizationId+start]',
       idempotency: 'key',
       meta: 'key',
+    })
+    this.version(2).stores({
+      // `&`: la base misma impide dos eventos para un turno.
+      googleEvents: 'id, organizationId, &appointmentId',
+      eventClassifications: 'eventId, organizationId, appointmentId',
     })
   }
 }

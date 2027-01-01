@@ -8,6 +8,7 @@ import { Page } from '@/shared/Page'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/states'
 import { useNow } from '@/shared/useNow'
 import { useBooking } from '../booking/BookingProvider'
+import { AgendaTabs } from '../components/AgendaTabs'
 import { AppointmentSheet } from '../components/AppointmentSheet'
 import { DateButton } from '../components/DateButton'
 import { DayTimeline } from '../components/DayTimeline'
@@ -65,6 +66,7 @@ export function AgendaPage() {
 
   return (
     <Page title={date === todayDate ? 'Hoy' : formatLongDate(date)}>
+      <AgendaTabs />
       <div className={classes.column}>
         <Group gap="sm" mb="sm">
           {date !== todayDate && (

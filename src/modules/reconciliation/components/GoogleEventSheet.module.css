@@ -1,0 +1,50 @@
+.event {
+  padding: 16px;
+  border: 1px solid var(--gc-divider);
+  border-left: 4px solid var(--mantine-color-info-6);
+  border-radius: 10px;
+}
+
+.event h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.event p {
+  margin: 0;
+  color: var(--gc-text-muted);
+}
+
+.description {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 15px;
+}
+
+.subtitle {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.history {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.history strong {
+  display: block;
+  font-weight: 500;
+}
+
+.history span {
+  font-size: 13px;
+  color: var(--gc-text-muted);
+}

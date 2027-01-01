@@ -51,7 +51,20 @@ Diferencias conocidas: la demo usa `PATCH` para confirmación y atención, enví
 | `AppointmentSheet` | Ver, mover, completar o cancelar un turno |
 | `PatientSelector`, `PatientForm` | Elegir, crear o editar una paciente |
 | `SlotPicker`, `SaveIssue` | Elegir horario y resolver conflictos al guardar |
+| `AgendaTabs`, `useWeek`, `WeekNav` | Cambiar de vista y de semana; la fecha vive en `?fecha=` |
 | `interpretText` | Separar «María Botox» en persona y servicio |
+
+## Completar turnos y Google simulado
+
+- **Sugerencias.** `suggest` propone paciente solo si hay una única coincidencia. Nada se vincula sin validar.
+- **Google.** Un turno tiene un solo evento. `applyToGoogle` compara antes de escribir, así repetir un envío no suma
+  cambios. Solo un turno completo enriquece el evento.
+- **Título en Google, supuesto por confirmar.** La app conserva el texto original y Google muestra «María F. ·
+  Pendiente». Se cambia en `GOOGLE_PROFILE`, en `reconciliation/domain/googleProjection.ts`.
+- **Diferencias con la API propuesta.** La demo lee `GET /reconciliation`, crea la ficha y completa el turno en dos
+  pasos, y guarda los bloqueos como eventos en vez de turnos de tipo bloqueo.
+- **Semana.** FullCalendar 6, solo con sus complementos de licencia MIT. Recibe la hora escrita del consultorio
+  (`calendarTime.ts`), por eso no depende de la zona de la MacBook.
 
 ## Supuestos de la demo
 
