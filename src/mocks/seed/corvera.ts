@@ -30,13 +30,10 @@ export const CORVERA: Organization = {
   },
 }
 
-/** Supuesto de la demo, a confirmar con Patricia. */
+/** Horario de atención de Corvera: lunes a viernes de 9 a 17, sábados de 9 a 12. */
 export const CORVERA_HOURS: WorkingHours[] = [
-  ...[1, 2, 3, 4, 5].flatMap((weekday) => [
-    { weekday, from: '09:00', to: '12:30' },
-    { weekday, from: '14:30', to: '19:00' },
-  ]),
-  { weekday: 6, from: '09:00', to: '13:00' },
+  ...[1, 2, 3, 4, 5].map((weekday) => ({ weekday, from: '09:00', to: '17:00' })),
+  { weekday: 6, from: '09:00', to: '12:00' },
 ]
 
 /** Catálogo de ejemplo. Duraciones y abreviaturas son supuestos editables. */
