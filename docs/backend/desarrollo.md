@@ -80,7 +80,7 @@ Cuentas de ejemplo, todas con la contraseña `AUTH_LOCAL_PASSWORD`: `patricia@co
 
 ### Al crear el depósito en R2
 
-Nada de esto está hecho. Cuando haya cuenta:
+El de la versión de prueba ya existe (`corvera-prueba-fotos`, sin respaldo porque solo tiene dibujos). Para cualquier otro:
 
 - Depósito **sin acceso público** ni dominio propio: las direcciones firmadas solo existen en la dirección S3.
 - Clave limitada a ese depósito, con lectura y escritura de objetos, guardada en el gestor de secretos.
@@ -116,7 +116,9 @@ git clone https://github.com/JuaniPardo/gestiona-consultorios.git && bash gestio
 - La conexión a la base comprueba el certificado de Supabase (`server/certs`). Es público y vence el 26 de abril de 2031.
 - Se puede repetir para publicar una versión nueva: aplica las migraciones que falten y no toca los datos. Si la base se cargó
   antes de que existiera la historia, suma los ejemplos de historia y pendientes y enciende esos módulos.
-- Todavía no configura R2: sin las variables `STORAGE_*`, las fotos avisan que no están disponibles y el resto funciona.
+- Las fotos se conectan una sola vez, después, con `bash scripts/activar-fotos.sh ID-DE-LA-CUENTA-DE-CLOUDFLARE`. Pide la clave
+  de R2, comprueba el depósito, suma las fotos de ejemplo y guarda la clave en Secret Manager. Volver a publicar la conserva.
+  Hasta entonces, las fotos avisan que no están disponibles y el resto funciona.
 - La dirección es pública, con ingreso. **Solo datos ficticios.**
 
 ## Falta antes de usarla con datos reales
