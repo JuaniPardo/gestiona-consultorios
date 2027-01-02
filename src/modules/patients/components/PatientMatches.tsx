@@ -17,8 +17,10 @@ interface PatientMatchesProps {
 /** Candidatas para un texto. Nunca elige sola, aunque haya una única coincidencia. */
 export function PatientMatches({ query, limit = 4, onSelect, onCreate }: PatientMatchesProps) {
   const [search] = useDebouncedValue(query.trim(), 120)
-  const { data, error } = usePatients(search, { limit, enabled: search.length > 1 })
+  const { data, error, isLoading, isPlaceholderData } = usePatients(search, { limit, enabled: search.length > 1 })
   if (query.trim().length < 2) return null
+  // El alta aparece junto con los resultados: si llegaran después, la correrían justo al tocarla.
+  const settled = search === query.trim() && !isLoading && !isPlaceholderData
   const rest = data ? data.total - data.items.length : 0
   return (
     <Stack gap="sm" aria-live="polite">
@@ -36,9 +38,11 @@ export function PatientMatches({ query, limit = 4, onSelect, onCreate }: Patient
           No hay fichas que coincidan.
         </Text>
       )}
-      <Button variant="light" leftSection={<UserPlus size={18} aria-hidden />} onClick={onCreate}>
-        Crear paciente «{capitalize(query.trim())}»
-      </Button>
+      {settled && (
+        <Button variant="light" leftSection={<UserPlus size={18} aria-hidden />} onClick={onCreate}>
+          Crear paciente «{capitalize(query.trim())}»
+        </Button>
+      )}
     </Stack>
   )
 }
