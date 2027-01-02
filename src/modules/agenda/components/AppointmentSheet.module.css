@@ -21,3 +21,17 @@
   align-self: flex-start;
   font-weight: 600;
 }
+
+.deposit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.deposit small {
+  display: block;
+  font-size: 13px;
+  color: var(--gc-text-muted);
+}

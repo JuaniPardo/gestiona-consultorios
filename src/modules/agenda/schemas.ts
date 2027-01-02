@@ -29,6 +29,7 @@ export const appointmentInputSchema = z
     serviceId: z.string().optional(),
     administrativeNote: note,
     contactPreference: z.enum(['whatsapp', 'call', 'none']).optional(),
+    deposit: z.enum(['pending', 'received']).default('pending'),
     /** La persona ya vio las advertencias y decidió seguir. */
     acceptWarnings: z.boolean().default(false),
   })
@@ -52,6 +53,7 @@ export const appointmentPatchSchema = z
     administrativeNote: z.string().trim().max(500, 'Hasta 500 caracteres').nullable().optional(),
     contactPreference: z.enum(['whatsapp', 'call', 'none']).nullable().optional(),
     confirmation: z.enum(['not_requested', 'pending', 'confirmed', 'declined']).optional(),
+    deposit: z.enum(['pending', 'received']).optional(),
     attention: z.enum(['scheduled', 'waiting', 'in_consultation', 'attended', 'no_show', 'cancelled']).optional(),
     acceptWarnings: z.boolean().default(false),
   })

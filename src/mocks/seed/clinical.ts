@@ -121,7 +121,7 @@ export function addClinicalData(base: SeedData, todayDate: LocalDate, now: Insta
     return {
       id: `apt_historia_${service}`, ...owned, professionalId: professional.id, serviceId: `srv_${service}`,
       start, end: addMinutes(start, durationMin), originalText: text, origin: 'google',
-      confirmation: 'confirmed', attention: 'attended', sync: 'synced', version: 1, createdAt: bookedAt, updatedAt: bookedAt,
+      confirmation: 'confirmed', deposit: 'received', depositRecordedAt: bookedAt, attention: 'attended', sync: 'synced', version: 1, createdAt: bookedAt, updatedAt: bookedAt,
     }
   }
   const first = storyAppointment(84, 'valoracion', 30, 'María Fernández valoración')

@@ -277,6 +277,7 @@ function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onCl
   const cancelled = current.attention === 'cancelled'
   const open = current.attention === 'scheduled'
   const missing = missingLabel(current)
+  const deposited = current.deposit === 'received'
   return (
     <>
       <dl className={classes.facts}>
@@ -300,6 +301,25 @@ function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onCl
         )}
         <dt>Asistencia</dt>
         <dd>{cancelled ? 'Cancelado' : CONFIRMATION_LABELS[current.confirmation]}</dd>
+        <dt>Seña</dt>
+        <dd className={classes.deposit}>
+          <span>
+            {deposited ? 'Señado' : 'Sin seña'}
+            {deposited && current.depositRecordedAt && (
+              <small>Anotado: {formatRelativeDate(localDateOf(current.depositRecordedAt, tz), tz).toLowerCase()}</small>
+            )}
+          </span>
+          {canWrite && !cancelled && (
+            <Button
+              variant={deposited ? 'subtle' : 'default'}
+              aria-label={deposited ? 'Quitar la seña' : undefined}
+              loading={update.isPending}
+              onClick={() => save({ deposit: deposited ? 'pending' : 'received' }, () => undefined)}
+            >
+              {deposited ? 'Quitar' : 'Marcar señado'}
+            </Button>
+          )}
+        </dd>
         {current.administrativeNote && (
           <>
             <dt>Observación</dt>

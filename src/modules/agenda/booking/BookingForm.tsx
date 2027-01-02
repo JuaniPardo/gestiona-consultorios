@@ -1,4 +1,4 @@
-import { Alert, Button, Collapse, NativeSelect, Text, TextInput, Textarea } from '@mantine/core'
+import { Alert, Button, Checkbox, Collapse, NativeSelect, Text, TextInput, Textarea } from '@mantine/core'
 import { ChevronDown, ChevronUp, Clock } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useOrganization } from '@/core/auth/SessionProvider'
@@ -87,6 +87,7 @@ export function BookingForm({ draft, onChange, onDone }: BookingFormProps) {
           serviceId: draft.serviceId ?? undefined,
           administrativeNote: draft.note,
           contactPreference: draft.contactPreference ?? undefined,
+          deposit: draft.deposited ? 'received' : 'pending',
           acceptWarnings,
         },
       },
@@ -180,6 +181,13 @@ export function BookingForm({ draft, onChange, onDone }: BookingFormProps) {
             )}
           </>
         )}
+
+        <Checkbox
+          size="md"
+          label="Ya dejó la seña"
+          checked={draft.deposited ?? false}
+          onChange={(e) => set({ deposited: e.currentTarget.checked })}
+        />
 
         <div>
           <Button

@@ -150,6 +150,8 @@ export function buildSeed(todayDate: LocalDate, now: Instant): SeedData {
     const past = Date.parse(end) < Date.parse(now)
     const roll = past ? rnd.int(100) : 0
     const bookedAt = addMinutes(start < now ? start : now, -3 * 24 * 60)
+    // Sin usar el generador: sumar la seña no cambia el resto de los datos de ejemplo.
+    const deposited = Boolean(extra.patientId) && appointments.length % 3 !== 0
     appointments.push({
       id: `apt_${String(appointments.length + 1).padStart(4, '0')}`,
       organizationId,
@@ -158,6 +160,8 @@ export function buildSeed(todayDate: LocalDate, now: Instant): SeedData {
       end,
       originalText: '',
       origin: 'google',
+      deposit: deposited ? 'received' : 'pending',
+      depositRecordedAt: deposited ? bookedAt : undefined,
       confirmation: past ? 'confirmed' : 'not_requested',
       attention: !past ? 'scheduled' : roll < 5 ? 'no_show' : roll < 11 ? 'cancelled' : 'attended',
       sync: 'synced',

@@ -151,3 +151,29 @@ describe('acceso clínico con los módulos unidos', () => {
     expect((await failure(patientsApi.list(ORG, {}))).code).toBe('permission_denied')
   })
 })
+
+describe('seña', () => {
+  it('se anota al reservar o después, sin confirmar la asistencia, y se puede corregir', async () => {
+    const date = await emptyMonday()
+    const paid = await agendaApi.create(ORG, input(date, '09:00', { deposit: 'received' }), 'k1')
+    expect(paid).toMatchObject({ deposit: 'received', confirmation: 'not_requested' })
+    expect(paid.depositRecordedAt).toBeDefined()
+    const unpaid = await agendaApi.create(ORG, input(date, '10:00'), 'k2')
+    expect(unpaid.deposit).toBe('pending')
+    const marked = await agendaApi.update(ORG, unpaid.id, { version: 1, deposit: 'received' })
+    expect(marked).toMatchObject({ deposit: 'received', confirmation: 'not_requested' })
+    const undone = await agendaApi.update(ORG, unpaid.id, { version: 2, deposit: 'pending' })
+    expect(undone.deposit).toBe('pending')
+    expect(undone.depositRecordedAt).toBeUndefined()
+  })
+
+  it('sigue a la reserva al mover, corregir la paciente o cancelar', async () => {
+    const date = await emptyMonday()
+    const booked = await agendaApi.create(ORG, input(date, '09:00', { patientId: 'pat_001', deposit: 'received' }), 'k1')
+    const { start, end } = input(date, '11:00')
+    await agendaApi.update(ORG, booked.id, { version: 1, start, end })
+    await agendaApi.update(ORG, booked.id, { version: 2, patientId: 'pat_002' })
+    const cancelled = await agendaApi.update(ORG, booked.id, { version: 3, attention: 'cancelled' })
+    expect(cancelled).toMatchObject({ deposit: 'received', depositRecordedAt: booked.depositRecordedAt })
+  })
+})

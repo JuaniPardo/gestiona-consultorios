@@ -1,7 +1,7 @@
 import { UnstyledButton } from '@mantine/core'
 import { formatLongDate, localDateOf, localTimeOf } from '@/core/time'
 import { EmptyState } from '@/shared/states'
-import { appointmentTitle, missingLabel, statusOf } from '../domain/labels'
+import { appointmentTitle, depositTag, missingLabel, statusOf } from '../domain/labels'
 import type { AppointmentView } from '../types'
 import classes from './WeekList.module.css'
 
@@ -26,6 +26,7 @@ export function WeekList({ appointments, timezone, onOpen }: WeekListProps) {
         {items.map((a) => {
           const missing = missingLabel(a)
           const status = statusOf(a)
+          const deposit = depositTag(a)
           return (
             <li key={a.id}>
               <UnstyledButton className={classes.row} onClick={() => onOpen(a)}>
@@ -35,6 +36,7 @@ export function WeekList({ appointments, timezone, onOpen }: WeekListProps) {
                 <strong>{appointmentTitle(a)}</strong>
                 <span>{a.serviceName}</span>
                 <span data-tone={missing ? 'warning' : status?.tone}>{missing ?? status?.text}</span>
+                <span data-tone={deposit?.tone}>{deposit?.text}</span>
               </UnstyledButton>
             </li>
           )

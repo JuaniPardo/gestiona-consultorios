@@ -49,6 +49,6 @@
 
 @media (min-width: 62em) {
   .row {
-    grid-template-columns: 136px 1.2fr 1fr 1fr;
+    grid-template-columns: 136px 1.2fr 1fr 1fr 80px;
   }
 }
