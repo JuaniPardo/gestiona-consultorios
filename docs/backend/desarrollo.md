@@ -128,7 +128,7 @@ Se pide solo nombre y correo. Con esos datos Google no exige verificación ni li
 ## Google Calendar
 
 La titular lo conecta en Más → Google Calendar. Los turnos de su agenda se copian en un calendario nuevo de la cuenta de Google que
-elija, que puede no ser la que usa para ingresar. **Por ahora va en un solo sentido:** nada de lo que se escribe en Google llega a la app.
+elija, que puede no ser la que usa para ingresar. Lo que se anota en ese calendario llega a «Completar turnos».
 
 - **Permiso mínimo.** `calendar.app.created` solo deja manejar los calendarios que creó la app. No puede ver los demás.
 - **Qué se ve.** Se elige antes de conectar: «María F. · Pendiente» o «Turno reservado». Nunca salen servicio, teléfono, notas ni lo anotado al
@@ -137,7 +137,14 @@ elija, que puede no ser la que usa para ingresar. **Por ahora va en un solo sent
   `google_sync` compara: lo que no coincide está pendiente. Un corte en cualquier punto se corrige en la siguiente pasada.
 - **Cuándo se envía.** La app pide `calendar-connection/sync` al guardar. Cloud Scheduler llama a `/tasks/calendar-sync` cada 5 minutos por lo que
   haya quedado, como un cambio de nombre o un error de Google. La tarea solo acepta pedidos firmados por Google para su cuenta de servicio.
-- **Si cambian el evento en Google.** Se respetan sus anotaciones y el color. El horario se reemplaza cuando el turno se modifica en la app.
+- **Qué se lee.** Solo ese calendario, con sincronización incremental (`google/receive.ts`) y una lectura completa por día. Un evento con horario es un
+  turno por completar. Si parece un bloqueo, dura más de 8 horas o se repite, es un bloqueo que se puede cambiar. Se ignora lo de todo el día y lo
+  «Disponible». Se guarda el título y el horario, no la descripción. Ese título lo ve todo el equipo.
+- **Hasta completarlo, el evento queda como se escribió.** Después muestra el perfil elegido. Sus anotaciones y el color se respetan siempre.
+- **Cambios en los dos lados.** `google_event_links` guarda el último horario en que coincidieron. Si cambió uno, vale ese. Si cambiaron los dos, se
+  pregunta (`google-review`). Borrar el evento cancela el turno, salvo que esté confirmado, señado o con cambios sin enviar: ahí también se pregunta.
+  Lo ya atendido se conserva. Una reserva que llega encimada se guarda y se marca.
+- **Cuándo se lee.** Al abrir o actualizar la agenda, como mucho cada 15 segundos, y cada 5 minutos con Cloud Scheduler.
 - **Permiso guardado.** Cifrado con `GOOGLE_TOKEN_KEY`, que no está en la base. El usuario `app_api` no puede leerlo; solo `app_worker`.
 - **Si se quita el permiso o se borra el calendario,** la agenda avisa a la titular. Al volver a conectar se pone al día.
 - **Pruebas.** `e2e-api/google-falso.ts` hace de Google. Falta repetirlas con el servicio real.

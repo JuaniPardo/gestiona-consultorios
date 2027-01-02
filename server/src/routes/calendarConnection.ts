@@ -6,13 +6,11 @@ import { calendarFinishSchema, calendarPatchSchema, calendarStartSchema, calenda
 import type { CalendarConnection, CalendarConnectionView, CalendarProfile } from '@/modules/calendar/types'
 import type { Access } from '../access'
 import { GoogleError } from '../google/api'
-import type { CalendarSync } from '../google/sync'
+import { CALENDAR_NOTE, type CalendarSync } from '../google/sync'
 import { audit, bearer, forOrganization, parseBody, type Ctx, type Deps, type Env } from '../http'
 
 /** Secreto de un intento: sin él, el código de la vuelta no sirve en otro navegador ni para otra persona. */
 const COOKIE = 'gc_calendar'
-const CALENDAR_NOTE =
-  'Lo actualiza la app del consultorio. Por ahora, lo que se cambie o se agregue acá no llega a la app, y un cambio de horario se reemplaza cuando el turno se modifica allá.'
 
 interface Attempt {
   userId: string
@@ -146,7 +144,8 @@ export function calendarConnectionRoutes(deps: Deps) {
          google_email = excluded.google_email, calendar_id = excluded.calendar_id, calendar_name = excluded.calendar_name,
          -- No excluded.refresh_token: leerlo exige un permiso que la API no tiene.
          profile = excluded.profile, app_url = excluded.app_url, refresh_token = $11,
-         exports_from = CASE WHEN $12 THEN g.exports_from ELSE now() END, last_error = NULL, lease_until = NULL`,
+         exports_from = CASE WHEN $12 THEN g.exports_from ELSE now() END, last_error = NULL, lease_until = NULL,
+         listed_at = NULL, sync_token = NULL, checked_at = NULL`,
       [
         id, organization.id, professionalId, access.userId, grant.subject, grant.email, calendarId, name, attempt.profile,
         new URL(attempt.returnTo).origin, vault.seal(grant.refreshToken, id), keep,

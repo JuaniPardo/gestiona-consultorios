@@ -27,20 +27,32 @@ export interface GoogleGrant {
 export interface EventContent {
   summary: string
   description: string
-  start: { dateTime: string }
-  end: { dateTime: string }
+  /** `date: null` quita el «todo el día» si el evento lo tenía. */
+  start: { dateTime: string; date?: null }
+  end: { dateTime: string; date?: null }
   status: 'confirmed'
-  visibility: 'private'
+  /** Solo en lo que escribe la app: lo anotado en Google queda como estaba. */
+  visibility?: 'private'
 }
 
 export interface GoogleCalendarEvent {
+  id: string
   etag: string
   status?: string
   summary?: string
   description?: string
   visibility?: string
-  start?: { dateTime?: string }
-  end?: { dateTime?: string }
+  /** `transparent`: figura como «Disponible» y no ocupa lugar. */
+  transparency?: string
+  recurringEventId?: string
+  start?: { dateTime?: string; date?: string }
+  end?: { dateTime?: string; date?: string }
+}
+
+export interface EventPage {
+  items: GoogleCalendarEvent[]
+  nextPageToken?: string
+  nextSyncToken?: string
 }
 
 export interface GoogleSettings {
@@ -124,11 +136,22 @@ export function createGoogleApi({ clientId, clientSecret, fakeUrl }: GoogleSetti
     createCalendar: async (token: string, body: { summary: string; description: string; timeZone: string }): Promise<string> =>
       ((await calendar(token, '', 'POST', body)) as { id: string }).id,
 
+    describeCalendar: async (token: string, calendarId: string, description: string): Promise<void> =>
+      void (await calendar(token, `/${encodeURIComponent(calendarId)}`, 'PATCH', { description })),
+
+    /** Con `syncToken` trae solo lo que cambió, incluso lo borrado. Cada repetición llega como un evento aparte. */
+    listEvents: async (
+      token: string, calendarId: string, query: { syncToken: string } | { timeMin: string; timeMax: string }, pageToken?: string,
+    ): Promise<EventPage> => {
+      const params = new URLSearchParams({ singleEvents: 'true', maxResults: '2500', ...query, ...(pageToken && { pageToken }) })
+      const page = (await calendar(token, `${events(calendarId)}?${params}`)) as Partial<EventPage>
+      return { ...page, items: page.items ?? [] }
+    },
     getEvent: async (token: string, calendarId: string, id: string) => (await calendar(token, events(calendarId, id))) as GoogleCalendarEvent,
-    insertEvent: async (token: string, calendarId: string, id: string, content: EventContent): Promise<void> =>
-      void (await calendar(token, events(calendarId), 'POST', { id, ...content })),
-    patchEvent: async (token: string, calendarId: string, id: string, content: EventContent, etag: string): Promise<void> =>
-      void (await calendar(token, events(calendarId, id), 'PATCH', content, etag)),
+    insertEvent: async (token: string, calendarId: string, id: string, content: EventContent) =>
+      (await calendar(token, events(calendarId), 'POST', { id, ...content })) as GoogleCalendarEvent,
+    patchEvent: async (token: string, calendarId: string, id: string, content: EventContent, etag: string) =>
+      (await calendar(token, events(calendarId, id), 'PATCH', content, etag)) as GoogleCalendarEvent,
     deleteEvent: async (token: string, calendarId: string, id: string): Promise<void> =>
       void (await calendar(token, events(calendarId, id), 'DELETE')),
   }

@@ -77,16 +77,16 @@ function Connect({ available, hasAgenda, initial = 'reduced', again }: { availab
     <>
       {!again && (
         <Text>
-          Los turnos de tu agenda van a aparecer en un calendario nuevo de tu cuenta de Google, también en el teléfono. La app no puede ver tus otros
-          calendarios.
+          Se crea un calendario nuevo en tu cuenta de Google. Ahí vas a ver los turnos de la app, y lo que anotes aparece acá para completarlo. La app no
+          puede ver tus otros calendarios.
         </Text>
       )}
       <ProfileChoice value={profile} onChange={setProfile} disabled={start.isPending} />
       <Text size="sm" c="dimmed">
-        Nunca se envían el servicio, el teléfono, las notas ni nada de la historia. El nombre puede verse en las notificaciones del teléfono.{' '}
+        La app nunca envía el servicio, el teléfono, las notas ni nada de la historia. El nombre puede verse en las notificaciones del teléfono.{' '}
         <Anchor href={`${import.meta.env.BASE_URL}privacidad.html`}>Política de privacidad</Anchor>
       </Text>
-      <OneWay />
+      <HowItWorks />
       {start.error && <Alert color="danger" role="alert">{messageOf(start.error)}</Alert>}
       <Group>
         <Button loading={start.isPending || start.isSuccess} onClick={() => start.mutate(profile)}>
@@ -97,10 +97,17 @@ function Connect({ available, hasAgenda, initial = 'reduced', again }: { availab
   )
 }
 
-const OneWay = () => (
-  <Text size="sm" c="dimmed">
-    Por ahora va en un solo sentido: lo que cambies o anotes en Google no llega a la app. Mové y cancelá los turnos desde acá.
-  </Text>
+const HowItWorks = ({ calendarName }: { calendarName?: string }) => (
+  <Section title="Para anotar desde Google">
+    <Text size="sm">
+      Elegí el calendario {calendarName ? `«${calendarName}»` : 'nuevo'} al crear el evento. Lo que esté en otro calendario no llega. En el iPhone podés
+      dejarlo como predeterminado en Ajustes, dentro de Calendario.
+    </Text>
+    <Text size="sm" c="dimmed" mt="xs">
+      Llega en unos 5 minutos, o al abrir la agenda, y lo ve todo el equipo. Mover o borrar un evento cambia su turno. No se leen los eventos de todo el
+      día ni los marcados como «Disponible».
+    </Text>
+  </Section>
 )
 
 function Connected({ connection }: { connection: CalendarConnection }) {
@@ -130,7 +137,7 @@ function Connected({ connection }: { connection: CalendarConnection }) {
           {pending > 0
             ? `${pending === 1 ? 'Falta enviar 1 turno' : `Faltan enviar ${pending} turnos`}.`
             : 'Todos los turnos están al día.'}
-          {lastSyncAt && ` Último envío: ${formatLongDate(localDateOf(lastSyncAt, tz))}, ${localTimeOf(lastSyncAt, tz)}.`}
+          {lastSyncAt && ` Última actualización: ${formatLongDate(localDateOf(lastSyncAt, tz))}, ${localTimeOf(lastSyncAt, tz)}.`}
         </Text>
         {connection.failing && pending > 0 && (
           <Alert color="warning" mt="sm">Google no respondió como se esperaba en el último intento. Se reintenta solo cada pocos minutos.</Alert>
@@ -140,7 +147,7 @@ function Connected({ connection }: { connection: CalendarConnection }) {
         )}
       </Section>
       <ProfileChoice value={connection.profile} onChange={(v) => setProfile.mutate(v, { onSuccess: () => (sentWith.current = Infinity) })} disabled={setProfile.isPending} />
-      <OneWay />
+      <HowItWorks calendarName={connection.calendarName} />
       {error && <Alert color="danger" role="alert">{messageOf(error)}</Alert>}
       {confirming ? (
         <Alert color="danger" title="¿Desconectar Google Calendar?">

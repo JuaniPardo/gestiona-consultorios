@@ -12,8 +12,8 @@ export interface FakeEvent {
   status: string
   summary?: string
   description?: string
-  start?: { dateTime: string }
-  end?: { dateTime: string }
+  start?: { dateTime?: string; date?: string | null }
+  end?: { dateTime?: string; date?: string | null }
   [field: string]: unknown
 }
 
@@ -30,10 +30,10 @@ export async function startFakeGoogle(port = 0, accounts: string[] = []) {
   const codes = new Map<string, { email: string; challenge: string; returnTo: string; scope: string }>()
   const refresh = new Map<string, string>()
   const access = new Map<string, string>()
-  const calendars = new Map<string, { owner: string; summary: string; events: Map<string, FakeEvent> }>()
+  const calendars = new Map<string, { owner: string; summary: string; events: Map<string, FakeEvent>; log: FakeEvent[]; description?: string }>()
   /** `fail` decide si una llamada a eventos falla; `lose` la aplica pero corta antes de responder. */
-  const state: { calls: string[]; revoked: number; fail?: (call: string) => { status: number; reason: string } | undefined; lose?: (call: string) => boolean } =
-    { calls: [], revoked: 0 }
+  const state: { calls: string[]; revoked: number; fail?: (call: string) => { status: number; reason: string } | undefined; lose?: (call: string) => boolean; lists: string[] } =
+    { calls: [], revoked: 0, lists: [] }
 
   /** Como si la persona hubiera aceptado con esa cuenta. */
   const consent = (email: string, url: string, scope = `openid email ${CALENDAR_SCOPE}`) => {
@@ -41,6 +41,18 @@ export async function startFakeGoogle(port = 0, accounts: string[] = []) {
     const code = randomUUID()
     codes.set(code, { email, scope, challenge: params.get('code_challenge')!, returnTo: params.get('redirect_uri')! })
     return { code, state: params.get('state')! }
+  }
+  const store = (calendar: { events: Map<string, FakeEvent>; log: FakeEvent[] }, event: FakeEvent) => {
+    const saved = { ...event, etag: `"${randomUUID()}"` }
+    calendar.events.set(saved.id, saved)
+    calendar.log.push(saved)
+    return saved
+  }
+  /** Como si la persona lo escribiera o lo cambiara en Google Calendar. */
+  const write = (owner: string, event: Partial<FakeEvent>) => {
+    const calendar = [...calendars.values()].reverse().find((c) => c.owner === owner)!
+    const id = event.id ?? randomUUID().replaceAll('-', '').slice(0, 26)
+    return store(calendar, { status: 'confirmed', ...calendar.events.get(id), ...event, id, etag: '' })
   }
   const withdraw = () => refresh.clear()
 
@@ -55,6 +67,11 @@ export async function startFakeGoogle(port = 0, accounts: string[] = []) {
         return response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(
           `<h1>Google de prueba</h1>${accounts.map((a) => `<p><a href="${back(consent(a, url.href))}">${escape(a)}</a></p>`).join('')}
            <p><a href="${back({ error: 'access_denied', state: url.searchParams.get('state')! })}">Cancelar</a></p>`)
+      }
+      // Solo para las pruebas en el navegador.
+      if (url.pathname === '/prueba/evento') {
+        const { owner, ...event } = JSON.parse(await read(request)) as { owner: string } & Partial<FakeEvent>
+        return json(200, write(owner, event))
       }
       if (url.pathname === '/token') {
         const form = new URLSearchParams(await read(request))
@@ -87,23 +104,36 @@ export async function startFakeGoogle(port = 0, accounts: string[] = []) {
       const body = text ? (JSON.parse(text) as Record<string, unknown>) : {}
       if (!calendarId) {
         const id = `${randomUUID()}@group.calendar.google.com`
-        calendars.set(id, { owner, summary: String(body.summary), events: new Map() })
+        calendars.set(id, { owner, summary: String(body.summary), events: new Map(), log: [] })
         return json(200, { id })
       }
       const calendar = calendars.get(decodeURIComponent(calendarId))
       if (!calendar || calendar.owner !== owner) return error(404, 'notFound')
-      if (!events) return json(200, { id: calendarId, summary: calendar.summary })
+      if (!events) {
+        if (request.method === 'PATCH') calendar.description = String(body.description)
+        return json(200, { id: calendarId, summary: calendar.summary })
+      }
+      if (request.method === 'GET' && !eventId) {
+        const syncToken = url.searchParams.get('syncToken')
+        state.lists.push(syncToken ? 'cambios' : 'completa')
+        const failure = state.fail?.('LIST')
+        if (failure) return error(failure.status, failure.reason)
+        if (syncToken && url.searchParams.has('timeMin')) return error(400, 'invalid')
+        // La lectura completa no trae lo borrado; la de cambios sí, con la última versión de cada uno.
+        const items = syncToken
+          ? [...new Map(calendar.log.slice(Number(syncToken)).map((e) => [e.id, e])).values()]
+          : [...calendar.events.values()].filter((e) => e.status !== 'cancelled')
+        const from = Number(url.searchParams.get('pageToken') ?? 0)
+        const more = from + 2 < items.length
+        return json(200, { items: items.slice(from, from + 2), ...(more ? { nextPageToken: String(from + 2) } : { nextSyncToken: String(calendar.log.length) }) })
+      }
 
       const call = `${request.method}`
       state.calls.push(call)
       const failure = state.fail?.(call)
       if (failure) return error(failure.status, failure.reason)
       const done = (status: number, reply?: unknown) => (state.lose?.(call) ? request.socket.destroy() : json(status, reply))
-      const save = (event: FakeEvent) => {
-        const saved = { ...event, etag: `"${randomUUID()}"` }
-        calendar.events.set(saved.id, saved)
-        return saved
-      }
+      const save = (event: FakeEvent) => store(calendar, event)
       if (request.method === 'POST') {
         const id = String(body.id)
         if (!/^[a-v0-9]{5,1024}$/.test(id)) return error(400, 'invalid')
@@ -124,7 +154,7 @@ export async function startFakeGoogle(port = 0, accounts: string[] = []) {
   })
   await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve))
   return {
-    url: `http://localhost:${(server.address() as AddressInfo).port}`, state, calendars, consent, withdraw,
+    url: `http://localhost:${(server.address() as AddressInfo).port}`, state, calendars, consent, withdraw, write,
     close: () => new Promise((resolve) => server.close(resolve)),
   }
 }

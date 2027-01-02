@@ -44,7 +44,13 @@ export interface AppointmentView extends Appointment {
   completeness: Completeness
   patient?: Pick<Patient, 'id' | 'firstName' | 'lastName' | 'phone'>
   serviceName?: string
+  /** Llegó de Google encima de otro turno: hay que mover o cancelar uno de los dos. */
+  overlaps?: boolean
+  /** Cambió de horario en los dos lados, o se borró en Google. Hay que elegir. */
+  googleReview?: GoogleReview
 }
+
+export type GoogleReview = { kind: 'moved'; start: Instant; end: Instant } | { kind: 'deleted' }
 
 /** Efecto sobre la disponibilidad. Independiente de si el evento se ve. */
 export type AvailabilityEffect = 'block' | 'warn' | 'inform' | 'ignore'

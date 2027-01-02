@@ -11,6 +11,7 @@ import {
   assertAccepted, assertFree, assertService, availabilityContext, bookAppointment, getAppointment, listAppointments,
   listProfessionals, listServices, lockAppointment, samePatientWarnings, saveAppointment,
 } from '../appointments'
+import { asCalendarEvent, listCalendarEvents, listCalendarSources } from '../calendarEvents'
 import { isUuid } from '../db'
 import { lockFollowUp, saveFollowUp } from '../followUps'
 import { createOnce, forOrganization, parseBody, type Ctx, type Deps, type Env } from '../http'
@@ -39,11 +40,9 @@ export function agendaRoutes(deps: Deps) {
 
   routes.get('/professionals', org('appointments.read', (access) => listProfessionals(access)))
   routes.get('/services', org('appointments.read', (access) => listServices(access)))
-  // Sin calendarios conectados todavía: la agenda propia funciona sola.
-  routes.get('/calendar-sources', org('appointments.read', async (): Promise<CalendarSource[]> => []))
-  routes.get('/calendar-events', org('appointments.read', async (_access, c): Promise<AgendaCalendar> => {
-    periodOf(c)
-    return { events: [], unavailableSources: [] }
+  routes.get('/calendar-sources', org('appointments.read', (access): Promise<CalendarSource[]> => listCalendarSources(access)))
+  routes.get('/calendar-events', org('appointments.read', async (access, c): Promise<AgendaCalendar> => {
+    return { events: (await listCalendarEvents(access, periodOf(c))).map(asCalendarEvent), unavailableSources: [] }
   }))
 
   routes.get('/availability', org('appointments.read', async (access, c): Promise<AvailabilityResult> => {

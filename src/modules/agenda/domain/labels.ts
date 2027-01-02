@@ -59,6 +59,7 @@ export function statusOf(a: AppointmentView): { text: string; tone: 'success' | 
   if (a.attention === 'no_show') return { text: 'No vino', tone: 'danger' }
   if (a.attention !== 'scheduled') return { text: ATTENTION_LABELS[a.attention], tone: 'neutral' }
   if (a.sync === 'conflict' || a.sync === 'error') return { text: 'Revisar Google', tone: 'danger' }
+  if (a.overlaps) return { text: 'Encimado', tone: 'danger' }
   if (a.confirmation === 'confirmed') return { text: 'Confirmado', tone: 'success' }
   if (a.confirmation === 'declined') return { text: 'No viene', tone: 'danger' }
   if (a.confirmation === 'pending') return { text: 'Espera confirmación', tone: 'warning' }

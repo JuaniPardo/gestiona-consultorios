@@ -1,7 +1,9 @@
+import { useEffect } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useOrganization } from '@/core/auth/SessionProvider'
 import { pendingCount } from '@/modules/reconciliation/domain/pending'
 import { useReconciliationWeek } from '@/modules/reconciliation/service'
+import { useExchangeWithGoogle } from '../service'
 import classes from './AgendaTabs.module.css'
 import { useWeek } from './useWeek'
 
@@ -12,6 +14,9 @@ export function AgendaTabs() {
   const [params] = useSearchParams()
   const { can } = useOrganization()
   const { week } = useWeek()
+  // Al abrir la agenda se trae lo anotado en Google. El servidor limita cada cuánto consulta.
+  const exchange = useExchangeWithGoogle()
+  useEffect(exchange, [exchange])
   const canReconcile = can('appointments.reconcile')
   const { data } = useReconciliationWeek(week, { enabled: canReconcile })
   const base = `/o/${orgSlug}/agenda`

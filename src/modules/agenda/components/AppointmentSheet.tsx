@@ -23,6 +23,7 @@ import type { AppointmentPatch } from '../schemas'
 import { useUpdateAppointment } from '../service'
 import type { AppointmentView } from '../types'
 import classes from './AppointmentSheet.module.css'
+import { GoogleReviewNotice } from './GoogleReviewNotice'
 import { DepositMark } from './DepositMark'
 import { SaveIssue } from './SaveIssue'
 import { SlotPicker, type SlotValue } from './SlotPicker'
@@ -357,6 +358,7 @@ function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onCl
   const missing = missingLabel(current)
   return (
     <>
+      <GoogleReviewNotice appointment={current} onResolved={setCurrent} />
       <dl className={classes.facts}>
         <dt>Cuándo</dt>
         <dd>

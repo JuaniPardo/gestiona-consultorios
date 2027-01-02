@@ -1,13 +1,17 @@
 import { localDateOf } from '@/core/time'
 import type { Appointment } from '@/modules/agenda/types'
-import { projectToGoogle, type GoogleProfile } from '@/modules/reconciliation/domain/googleProjection'
-import { transaction, type Client, type Pool } from '../db'
-import { GoogleError, type EventContent, type GoogleApi } from './api'
+import { ownNotes, projectToGoogle, type GoogleProfile } from '@/modules/reconciliation/domain/googleProjection'
+import { pgCode, transaction, type Client, type Pool } from '../db'
+import { GoogleError, type EventContent, type GoogleApi, type GoogleCalendarEvent } from './api'
+import { DAY, HORIZON_MS, receiveEvent } from './receive'
 import type { Vault } from './vault'
 
 /** Un pedido no espera más que esto; lo que falte sale en el siguiente. */
 const RUN_MS = 25_000
 const BATCH = 20
+/** Se muestra en Google, en los datos del calendario. */
+export const CALENDAR_NOTE =
+  'Lo comparte la app del consultorio. Los turnos que anotes acá aparecen en la app para completarlos, y los de la app aparecen acá.'
 
 interface Due {
   id: string
@@ -16,6 +20,10 @@ interface Due {
   patient_version: number | null
   attempts: number
   known: boolean
+  event_id: string
+  etag: string | null
+  origin: Appointment['origin']
+  original_text: string | null
   professional_id: string
   patient_id: string | null
   service_id: string | null
@@ -30,7 +38,10 @@ interface Due {
 interface Connection {
   organization_id: string
   id: string
+  professional_id: string
   calendar_id: string
+  sync_token: string | null
+  listed_at: Date | null
   profile: Exclude<GoogleProfile, 'original'>
   app_url: string
   refresh_token: Buffer
@@ -50,7 +61,7 @@ class ReconnectNeeded extends Error {}
 /** No es un problema de este turno: seguir con los demás daría lo mismo. */
 const stopsRun = (e: GoogleError) => e.status === 0 || e.status === 401 || e.status === 403 || e.status === 429 || e.status >= 500
 
-export function createCalendarSync(pool: Pool, api: GoogleApi, vault: Vault) {
+export function createCalendarSync(pool: Pool, api: GoogleApi, vault: Vault, clock: () => Date = () => new Date()) {
   const inOrganization = <T>(organizationId: string, operation: (db: Client) => Promise<T>) =>
     transaction(pool, 'app_worker', async (db) => {
       await db.query(`SELECT set_config('app.organization_id', $1, true)`, [organizationId])
@@ -61,6 +72,7 @@ export function createCalendarSync(pool: Pool, api: GoogleApi, vault: Vault) {
     inOrganization(c.organization_id, async (db) => {
       const { rows } = await db.query<Due>(
         `SELECT a.id, s.wanted, a.version, p.version AS patient_version, s.attempts, l.appointment_id IS NOT NULL AS known,
+           coalesce(l.event_id, replace(a.id::text, '-', '')) AS event_id, l.etag, a.origin, a.original_text,
            a.professional_id, a.patient_id, a.service_id, a.starts_at, a.ends_at, a.confirmation, a.attention, p.first_name, p.last_name
          FROM google_sync s
          JOIN appointments a ON a.organization_id = s.organization_id AND a.id = s.appointment_id
@@ -81,30 +93,44 @@ export function createCalendarSync(pool: Pool, api: GoogleApi, vault: Vault) {
       appointment: {
         start, end, confirmation: a.confirmation, attention: a.attention, professionalId: a.professional_id,
         patientId: a.patient_id ?? undefined, serviceId: a.service_id ?? undefined,
-        // Lo anotado al reservar puede nombrar el tratamiento: no sale de la app.
-        originalText: '', origin: 'app',
+        // Lo anotado en la app puede nombrar el tratamiento: no sale. Lo que vino de Google ya estaba allá.
+        originalText: a.origin === 'google' ? (a.original_text ?? '') : '', origin: a.origin,
       },
       patient: a.patient_id ? { firstName: a.first_name ?? '', lastName: a.last_name ?? undefined } : undefined,
       currentDescription,
       link: `${c.app_url}/o/${c.slug}/agenda?fecha=${localDateOf(start, c.time_zone)}&turno=${a.id}`,
       profile: c.profile,
     })
-    return { summary, description, start: { dateTime: start }, end: { dateTime: end }, status: 'confirmed', visibility: 'private' }
+    const managed = description !== ownNotes(currentDescription)
+    return { summary, description, start: { dateTime: start }, end: { dateTime: end }, status: 'confirmed', ...(managed && { visibility: 'private' }) }
   }
 
-  /** Deja el evento como el turno, respetando lo que la persona anotó en él. */
-  const update = async (c: Connection, token: string, a: Due): Promise<void> => {
-    const event = await api.getEvent(token, c.calendar_id, eventIdOf(a.id))
+  const receive = (c: Connection, event: GoogleCalendarEvent) =>
+    inOrganization(c.organization_id, (db) => receiveEvent(db, c, event, clock()))
+
+  /** Deja el evento como el turno, respetando lo que la persona anotó en él. Nada si antes hay que mirar un cambio de Google. */
+  const update = async (c: Connection, token: string, a: Due): Promise<GoogleCalendarEvent | undefined> => {
+    const event = await api.getEvent(token, c.calendar_id, a.event_id)
+    if (a.etag && event.etag !== a.etag) {
+      // Cambió después de la última lectura: primero se incorpora, y el turno se vuelve a mirar.
+      await receive(c, event)
+      return undefined
+    }
     const content = contentOf(c, a, event.description ?? '')
-    const same = event.status !== 'cancelled' && event.summary === content.summary && (event.description ?? '') === content.description &&
-      event.visibility === content.visibility &&
+    const same = event.status !== 'cancelled' && (event.summary ?? '') === content.summary && (event.description ?? '') === content.description &&
+      (!content.visibility || event.visibility === content.visibility) &&
       Date.parse(event.start?.dateTime ?? '') === a.starts_at.getTime() && Date.parse(event.end?.dateTime ?? '') === a.ends_at.getTime()
-    if (!same) await api.patchEvent(token, c.calendar_id, eventIdOf(a.id), content, event.etag)
+    if (same) return event
+    if (event.start?.date) {
+      content.start.date = null
+      content.end.date = null
+    }
+    return api.patchEvent(token, c.calendar_id, a.event_id, content, event.etag)
   }
 
-  const insert = async (c: Connection, token: string, a: Due): Promise<void> => {
+  const insert = async (c: Connection, token: string, a: Due): Promise<GoogleCalendarEvent | undefined> => {
     try {
-      await api.insertEvent(token, c.calendar_id, eventIdOf(a.id), contentOf(c, a, ''))
+      return await api.insertEvent(token, c.calendar_id, a.event_id, contentOf(c, a, ''))
     } catch (error) {
       // Ya estaba: un envío anterior llegó aunque no nos enteramos, o se había borrado.
       if (isStatus(error, 409)) return update(c, token, a)
@@ -113,19 +139,19 @@ export function createCalendarSync(pool: Pool, api: GoogleApi, vault: Vault) {
     }
   }
 
-  const push = async (c: Connection, token: string, a: Due): Promise<void> => {
+  const push = async (c: Connection, token: string, a: Due): Promise<GoogleCalendarEvent | 'deleted' | undefined> => {
     if (!a.wanted) {
-      await api.deleteEvent(token, c.calendar_id, eventIdOf(a.id)).catch((error: unknown) => {
+      await api.deleteEvent(token, c.calendar_id, a.event_id).catch((error: unknown) => {
         if (!gone(error)) throw error
       })
-      return
+      return 'deleted'
     }
     if (!a.known) return insert(c, token, a)
     try {
-      await update(c, token, a)
+      return await update(c, token, a)
     } catch (error) {
       if (!gone(error)) throw error
-      await insert(c, token, a)
+      return insert(c, token, a)
     }
   }
 
@@ -133,17 +159,18 @@ export function createCalendarSync(pool: Pool, api: GoogleApi, vault: Vault) {
   const announce = (c: Connection, a: Due) =>
     inOrganization(c.organization_id, (db) =>
       db.query(
-        `INSERT INTO google_event_links (organization_id, connection_id, appointment_id, in_google) VALUES ($1, $2, $3, true)
+        `INSERT INTO google_event_links (organization_id, connection_id, appointment_id, event_id, in_google) VALUES ($1, $2, $3, $4, true)
          ON CONFLICT (organization_id, connection_id, appointment_id) DO UPDATE SET in_google = true`,
-        [c.organization_id, c.id, a.id],
+        [c.organization_id, c.id, a.id, a.event_id],
       ))
 
-  const settle = (c: Connection, a: Due) =>
+  const settle = (c: Connection, a: Due, event: GoogleCalendarEvent | null) =>
     inOrganization(c.organization_id, (db) =>
       db.query(
-        `UPDATE google_event_links SET in_google = $4, appointment_version = $5, patient_version = $6, profile = $7, attempts = 0, next_attempt_at = NULL
+        `UPDATE google_event_links SET in_google = $4, appointment_version = $5, patient_version = $6, profile = $7, attempts = 0, next_attempt_at = NULL,
+           etag = $8, summary = $9, base_starts_at = $10, base_ends_at = $11, review = NULL, review_starts_at = NULL, review_ends_at = NULL, removed = false
          WHERE organization_id = $1 AND connection_id = $2 AND appointment_id = $3`,
-        [c.organization_id, c.id, a.id, a.wanted, a.version, a.patient_version, c.profile],
+        [c.organization_id, c.id, a.id, a.wanted, a.version, a.patient_version, c.profile, event?.etag ?? null, event?.summary ?? null, a.starts_at, a.ends_at],
       ))
 
   const postpone = (c: Connection, a: Due) =>
@@ -170,11 +197,92 @@ export function createCalendarSync(pool: Pool, api: GoogleApi, vault: Vault) {
         [c.organization_id, c.id, error, reconnect, c.refresh_token],
       ))
 
+  /**
+   * Trae lo que cambió en Google desde la última lectura. Una vez por día, o si Google lo pide, lee todo de nuevo.
+   * Lo que se corta a la mitad se retoma: cada evento guarda la versión que ya se procesó.
+   */
+  const receiveAll = async (c: Connection, token: string, until: number): Promise<'done' | 'partial' | 'failed'> => {
+    const now = clock().getTime()
+    const window = { timeMin: new Date(now - DAY).toISOString(), timeMax: new Date(now + HORIZON_MS).toISOString() }
+    const readPages = async (query: { syncToken: string } | typeof window) => {
+      const items: GoogleCalendarEvent[] = []
+      for (let pageToken: string | undefined; ; ) {
+        const page = await api.listEvents(token, c.calendar_id, query, pageToken)
+        items.push(...page.items)
+        pageToken = page.nextPageToken
+        if (!pageToken) return { items, syncToken: page.nextSyncToken ?? null }
+      }
+    }
+    const calendarGone = (error: unknown): never => {
+      throw isStatus(error, 404) ? new ReconnectNeeded('calendar_gone') : error
+    }
+    let full = !c.sync_token || !c.listed_at || c.listed_at.getTime() < Date.now() - DAY
+    let read
+    try {
+      read = await readPages(full ? window : { syncToken: c.sync_token! })
+    } catch (error) {
+      if (full || !isStatus(error, 410)) return calendarGone(error)
+      full = true
+      read = await readPages(window).catch(calendarGone)
+    }
+
+    const known = await inOrganization(c.organization_id, async (db) => {
+      const { rows } = await db.query<{ event_id: string; etag: string | null; expected: boolean }>(
+        `SELECT l.event_id, l.etag, l.in_google AND l.etag IS NOT NULL AND l.review IS DISTINCT FROM 'deleted'
+             AND a.ends_at > $3 AND a.starts_at < $4 AS expected
+         FROM google_event_links l JOIN appointments a ON a.organization_id = l.organization_id AND a.id = l.appointment_id
+         WHERE l.organization_id = $1 AND l.connection_id = $2`,
+        [c.organization_id, c.id, window.timeMin, window.timeMax],
+      )
+      return rows
+    })
+    const etags = new Map(known.map((k) => [k.event_id, k.etag]))
+    const changed = read.items.filter((e) => etags.get(e.id) !== e.etag)
+    if (full) {
+      // Lo que debería estar y no vino: lo borraron, o lo movieron fuera de la ventana.
+      const seen = new Set(read.items.map((e) => e.id))
+      for (const { event_id: id } of known.filter((k) => k.expected && !seen.has(k.event_id))) {
+        if (Date.now() > until) return 'partial'
+        changed.push(await api.getEvent(token, c.calendar_id, id).catch((error: unknown) => {
+          if (gone(error)) return { id, etag: 'borrado', status: 'cancelled' }
+          throw error
+        }))
+      }
+    }
+    let failed = false
+    for (const event of changed) {
+      if (Date.now() > until) return 'partial'
+      await receive(c, event).catch((error: unknown) => {
+        failed = true
+        log(c, `receive ${error instanceof Error ? (pgCode(error) ?? error.name) : 'desconocido'}`)
+      })
+    }
+    await inOrganization(c.organization_id, async (db) => {
+      // Un turno encimado deja de estarlo cuando se mueve o se cancela el otro.
+      await db.query(
+        `UPDATE appointments a SET overlap_review = false
+         WHERE a.organization_id = $1 AND a.professional_id = $2 AND a.overlap_review AND NOT EXISTS (
+           SELECT 1 FROM appointments o WHERE o.organization_id = $1 AND o.professional_id = $2 AND o.id <> a.id
+             AND o.attention <> 'cancelled' AND o.starts_at < a.ends_at AND o.ends_at > a.starts_at)`,
+        [c.organization_id, c.professional_id],
+      )
+      if (failed) return
+      await db.query(
+        `UPDATE google_connections SET sync_token = $3, listed_at = CASE WHEN $4 THEN now() ELSE listed_at END
+         WHERE organization_id = $1 AND id = $2 AND calendar_id = $5`,
+        [c.organization_id, c.id, read.syncToken, full, c.calendar_id],
+      )
+    })
+    // La nota de los calendarios creados antes decía que iba en un solo sentido.
+    if (!c.listed_at) await api.describeCalendar(token, c.calendar_id, CALENDAR_NOTE).catch(() => undefined)
+    return failed ? 'failed' : 'done'
+  }
+
   /** Devuelve si conviene volver a mirar: algo pudo cambiar mientras se enviaba. */
   const runConnection = async (organizationId: string, connectionId: string, until: number): Promise<boolean> => {
     const c = await inOrganization(organizationId, async (db) => {
       const { rows } = await db.query<Connection>(
-        `SELECT g.organization_id, g.id, g.calendar_id, g.profile, g.app_url, g.refresh_token, o.slug, o.time_zone
+        `SELECT g.organization_id, g.id, g.professional_id, g.calendar_id, g.sync_token, g.listed_at, g.profile, g.app_url, g.refresh_token, o.slug, o.time_zone
          FROM google_connections g JOIN organizations o ON o.id = g.organization_id
          WHERE g.organization_id = $1 AND g.id = $2 AND g.status = 'connected'`,
         [organizationId, connectionId],
@@ -188,6 +296,13 @@ export function createCalendarSync(pool: Pool, api: GoogleApi, vault: Vault) {
         if (error instanceof GoogleError && error.reason === 'invalid_grant') throw new ReconnectNeeded('access_revoked')
         throw error
       })
+      // Primero se lee: así un cambio hecho en Google no se pisa con lo que había acá.
+      const received = await receiveAll(c, token, until)
+      if (received === 'partial') {
+        await finish(c, null)
+        return false
+      }
+      if (received === 'failed') failed = 'receive_failed'
       for (let due = await findDue(c); due.length; due = await findDue(c)) {
         for (const a of due) {
           if (Date.now() > until) {
@@ -196,8 +311,8 @@ export function createCalendarSync(pool: Pool, api: GoogleApi, vault: Vault) {
           }
           try {
             if (a.wanted) await announce(c, a)
-            await push(c, token, a)
-            await settle(c, a)
+            const event = await push(c, token, a)
+            if (event) await settle(c, a, event === 'deleted' ? null : event)
           } catch (error) {
             if (!(error instanceof GoogleError)) throw error
             if (error.reason === 'insufficientPermissions') throw new ReconnectNeeded('access_revoked')
@@ -222,7 +337,7 @@ export function createCalendarSync(pool: Pool, api: GoogleApi, vault: Vault) {
   return {
     api,
     vault,
-    /** Envía lo pendiente, de una institución o de todas. Repetirlo o correrlo a la vez no duplica nada. */
+    /** Lee lo nuevo y envía lo pendiente, de una institución o de todas. Repetirlo o correrlo a la vez no duplica nada. */
     async run(organizationId?: string): Promise<void> {
       const until = Date.now() + RUN_MS
       for (let again = true; again && Date.now() < until; ) {
