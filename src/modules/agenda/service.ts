@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useOrganization } from '@/core/auth/SessionProvider'
 import { request } from '@/core/http/client'
 import { orgKeys } from '@/core/http/queryKeys'
+import { IS_DEMO } from '@/core/mode'
 import type { Instant } from '@/core/time'
 import type { AppointmentInput, AppointmentPatch } from './schemas'
 import type { AgendaCalendar, AppointmentView, AvailabilityQuery, AvailabilityResult } from './types'
@@ -27,12 +28,16 @@ export const agendaApi = {
     request<AvailabilityResult>(`/organizations/${orgId}/availability`, { query: { ...query }, signal }),
 }
 
+/** Lo que agenda otra persona aparece solo. En la demo no hay nadie más. */
+const TEAM_REFRESH_MS = IS_DEMO ? false : 30_000
+
 export function useAppointments(filter: AppointmentFilter, options: { enabled?: boolean } = {}) {
   const { organization } = useOrganization()
   return useQuery({
     queryKey: [...orgKeys.appointments(organization.id), filter],
     queryFn: ({ signal }) => agendaApi.list(organization.id, filter, signal),
     enabled: options.enabled ?? true,
+    refetchInterval: TEAM_REFRESH_MS,
   })
 }
 

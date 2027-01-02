@@ -1,3 +1,4 @@
+import type { ModuleKey, Organization } from '../organization/types'
 import type { OrganizationRole, PlatformRole } from './types'
 
 export type Permission =
@@ -48,6 +49,26 @@ const PLATFORM_PERMISSIONS: Record<PlatformRole, PlatformPermission[]> = {
 /** Los roles de una misma organización suman. Un rol de plataforma no agrega nada acá. */
 export const hasPermission = (roles: readonly OrganizationRole[], permission: Permission): boolean =>
   roles.some((role) => ROLE_PERMISSIONS[role]?.includes(permission) ?? false)
+
+/** Permisos que además exigen un módulo encendido en la organización. */
+const PERMISSION_MODULE: Partial<Record<Permission, ModuleKey>> = {
+  'follow_ups.coordinate': 'follow_ups',
+  'clinical_records.read': 'clinical',
+  'clinical_records.write': 'clinical',
+  'clinical_photos.read': 'clinical',
+  'clinical_photos.write': 'clinical',
+  'image_consents.manage': 'clinical',
+}
+
+/** Permiso efectivo en una organización: rol y módulo. */
+export const canIn = (
+  organization: Pick<Organization, 'modules'>,
+  roles: readonly OrganizationRole[],
+  permission: Permission,
+): boolean => {
+  const module = PERMISSION_MODULE[permission]
+  return hasPermission(roles, permission) && (!module || organization.modules.includes(module))
+}
 
 export const hasPlatformPermission = (role: PlatformRole | undefined, permission: PlatformPermission): boolean =>
   role !== undefined && PLATFORM_PERMISSIONS[role].includes(permission)

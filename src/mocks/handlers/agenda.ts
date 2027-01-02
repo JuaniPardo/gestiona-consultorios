@@ -2,6 +2,7 @@ import { http } from 'msw'
 import { newId } from '@/core/ids'
 import { dayRange, isLocalDate, localDateOf, localTimeOf, nowInstant, type Instant } from '@/core/time'
 import { checkInterval, findSlots, nearestSlots, type AvailabilityContext } from '@/modules/agenda/domain/availability'
+import { applyChanges, changedFields } from '@/modules/agenda/domain/changes'
 import { completenessOf } from '@/modules/agenda/domain/completeness'
 import { appointmentInputSchema, appointmentPatchSchema } from '@/modules/agenda/schemas'
 import type {
@@ -179,16 +180,6 @@ export async function assertService(orgId: string, serviceId: string | null | un
   if (service?.organizationId !== orgId) throw new HttpProblem('validation', 'Elegí un servicio de este consultorio')
 }
 
-/** Cambiar de quién es un turno: nunca si ya se atendió, ni dejándolo sin ningún dato. */
-export function assertPatientChange(current: Appointment, patientId: string | undefined) {
-  if (current.patientId && (current.attention === 'in_consultation' || current.attention === 'attended')) {
-    throw new HttpProblem('validation', 'Ya se registró la atención: no se puede cambiar la paciente')
-  }
-  if (!patientId && !current.originalText) {
-    throw new HttpProblem('validation', 'Este turno no tiene nada anotado: sin paciente no se sabría de quién es. Elegí otra paciente.')
-  }
-}
-
 /** Comprueba todo lo necesario para reservar y arma el turno, sin guardarlo. Llamar dentro de `exclusive`. */
 export async function prepareAppointment(
   access: Access,
@@ -322,47 +313,21 @@ export const agendaHandlers = [
         if (!current || current.organizationId !== orgId) {
           throw new HttpProblem('not_found', 'No encontramos ese turno')
         }
-        const changes = Object.fromEntries(
-          Object.entries(input)
-            .filter(([, value]) => value !== undefined)
-            .map(([key, value]) => [key, value ?? undefined]),
-        ) as Partial<Appointment>
-        const pending = (Object.keys(changes) as (keyof Appointment)[]).filter((k) => current[k] !== changes[k])
         // Reintento de un cambio que ya se aplicó: devolver lo guardado.
-        if (pending.length === 0) return current
+        if (changedFields(current, input).length === 0) return current
         if (current.version !== version) {
           throw new HttpProblem('version_mismatch', 'El turno cambió mientras lo editabas', {
             current: await toView(current),
           })
         }
-
-        const next: Appointment = { ...current, ...changes }
-        if (changes.patientId) await findPatient(orgId, changes.patientId)
-        await assertService(orgId, changes.serviceId)
-        const moved = pending.some((k) => k === 'start' || k === 'end' || k === 'professionalId')
-        const reactivated = current.attention === 'cancelled' && next.attention !== 'cancelled'
-        const changesPatient = pending.includes('patientId')
-        if (changesPatient) assertPatientChange(current, next.patientId)
-        if (next.attention !== 'cancelled') {
-          const tz = access.organization.timezone
-          const changesDay = localDateOf(next.start, tz) !== localDateOf(current.start, tz)
-          const warnings = moved || reactivated ? await assertFree(access, next) : []
-          if (changesPatient || changesDay || reactivated) warnings.push(...(await samePatientWarnings(access, next)))
-          assertAccepted(warnings, acceptWarnings)
-        }
-        // Lo que confirmó una persona no vale para otra.
-        if (changesPatient && current.patientId && !changes.confirmation) next.confirmation = 'not_requested'
-        // Quien confirmó lo hizo para el horario anterior: hay que volver a preguntar.
-        if (pending.includes('start') && next.confirmation === 'confirmed' && !changes.confirmation) {
-          next.confirmation = 'pending'
-        }
-        if (next.deposit !== 'received' && changes.depositAmountCents) {
-          throw new HttpProblem('validation', 'Solo un turno señado lleva monto')
-        }
-        if (next.deposit === 'pending') next.depositAmountCents = undefined
-        if (pending.includes('deposit')) {
-          next.depositRecordedAt = next.deposit === 'received' ? nowInstant() : undefined
-        }
+        if (input.patientId) await findPatient(orgId, input.patientId)
+        await assertService(orgId, input.serviceId)
+        const { next, needsFreeSlot, needsSameDayCheck } = applyChanges(
+          current, input, access.organization.timezone, nowInstant(),
+        )
+        const warnings = needsFreeSlot ? await assertFree(access, next) : []
+        if (needsSameDayCheck) warnings.push(...(await samePatientWarnings(access, next)))
+        assertAccepted(warnings, acceptWarnings)
         next.version = current.version + 1
         next.updatedAt = nowInstant()
         next.sync = 'pending'

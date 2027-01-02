@@ -1,3 +1,4 @@
+import { IS_DEMO } from '../mode'
 import { getTransport } from './transport'
 
 export type ApiErrorCode =
@@ -14,6 +15,8 @@ export type ApiErrorCode =
   /** Ya existe una ficha parecida. `details.candidates` */
   | 'possible_duplicate'
   | 'provider_unavailable'
+  /** Demasiados intentos de ingreso. */
+  | 'too_many_attempts'
   | 'server_error'
   /** No hubo respuesta: no se sabe si se guardó. Reintentar con la misma clave. */
   | 'network'
@@ -48,6 +51,9 @@ export const authToken = {
   clear: () => localStorage.removeItem(TOKEN_KEY),
 }
 
+/** El ingreso venció y no se pudo renovar. */
+export const SESSION_ENDED = 'gc:session-ended'
+
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   query?: Record<string, string | number | boolean | undefined>
@@ -59,8 +65,47 @@ export interface RequestOptions {
 
 export const API_BASE = '/api/v1'
 
-/** Envía la solicitud y traduce los errores. Devuelve la respuesta ya correcta, sin leer. */
+let renewal: Promise<boolean> | undefined
+
+/**
+ * Pide otro ingreso corto con la cookie, que el código de la página no puede leer.
+ * Varios pedidos vencidos a la vez comparten una sola renovación.
+ */
+function renewToken(): Promise<boolean> {
+  renewal ??= sendOnce('/auth/refresh', { method: 'POST' })
+    .then(async (response) => {
+      authToken.set(((await response.json()) as { token: string }).token)
+      return true
+    })
+    .catch((error: unknown) => {
+      // Sin conexión o con el proveedor caído no se cierra la sesión: se puede reintentar.
+      if (!isApiError(error, 'unauthenticated')) throw error
+      authToken.clear()
+      window.dispatchEvent(new Event(SESSION_ENDED))
+      return false
+    })
+    .finally(() => {
+      renewal = undefined
+    })
+  return renewal
+}
+
+/** Un 401 significa que nada se guardó, así que repetir el pedido es seguro. */
 async function send(path: string, options: RequestOptions): Promise<Response> {
+  const token = authToken.get()
+  try {
+    return await sendOnce(path, options)
+  } catch (error) {
+    if (IS_DEMO || path.startsWith('/auth/') || !isApiError(error, 'unauthenticated')) throw error
+    // Otra pestaña, u otro pedido, pudo haberlo renovado mientras tanto.
+    const renewed = (authToken.get() && authToken.get() !== token) || (await renewToken())
+    if (!renewed) throw error
+    return sendOnce(path, options)
+  }
+}
+
+/** Envía la solicitud y traduce los errores. Devuelve la respuesta ya correcta, sin leer. */
+async function sendOnce(path: string, options: RequestOptions): Promise<Response> {
   const url = new URL(API_BASE + path, window.location.origin)
   for (const [key, value] of Object.entries(options.query ?? {})) {
     if (value !== undefined) url.searchParams.set(key, String(value))

@@ -130,7 +130,7 @@ export function AppointmentRow(props: AppointmentRowProps) {
               <div className={classes.done}>
                 <span role="status">
                   <strong>Completo</strong>
-                  <small>{a.sync === 'pending' ? 'Enviando…' : a.sync === 'synced' ? 'Google al día' : 'Revisar Google'}</small>
+                  {a.sync && <small>{a.sync === 'pending' ? 'Enviando…' : a.sync === 'synced' ? 'Google al día' : 'Revisar Google'}</small>}
                 </span>
                 {props.onShowGoogle && (
                   <Button variant="subtle" px="sm" onClick={props.onShowGoogle} aria-label={`Ver en Google: ${name}`}>

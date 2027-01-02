@@ -17,7 +17,7 @@ export function UpdatePrompt() {
       style={{ position: 'fixed', insetInline: 16, bottom: 'calc(88px + env(safe-area-inset-bottom))', zIndex: 400 }}
     >
       <Group justify="space-between">
-        <Text size="sm">Hay una versión nueva de la demo.</Text>
+        <Text size="sm">Hay una versión nueva.</Text>
         <Group gap="sm">
           <Button variant="subtle" onClick={() => setNeedRefresh(false)}>
             Después

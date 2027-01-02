@@ -11,8 +11,9 @@ let transport: Promise<Transport> | undefined
 
 export function getTransport(): Promise<Transport> {
   transport ??=
-    import.meta.env.VITE_API_MODE === 'http'
-      ? Promise.resolve((request: Request) => fetch(request))
-      : import('@/mocks/transport').then((m) => m.mockTransport)
+    // Escrito acá y no con IS_DEMO: así la versión real se compila sin la API simulada.
+    import.meta.env.VITE_API_MODE !== 'http'
+      ? import('@/mocks/transport').then((m) => m.mockTransport)
+      : Promise.resolve((request: Request) => fetch(request))
   return transport
 }

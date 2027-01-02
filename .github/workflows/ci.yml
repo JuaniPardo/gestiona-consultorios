@@ -23,6 +23,41 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      # Valores de prueba para una base que se descarta al terminar.
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      ADMIN_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      DATABASE_URL: postgres://app_gateway:solo-para-ci@localhost:5432/postgres
+      API_DB_PASSWORD: solo-para-ci
+      AUTH_LOCAL_PASSWORD: consultorio-demo
+      STATIC_DIR: dist-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: bash docs/backend/sql/probar.sh
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+      - run: npm run test:api
+      - run: npm run build:app && npm run build:api
+      - run: npm run db:migrate && npm run db:seed
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e:api
+
   recorridos:
     runs-on: ubuntu-latest
     strategy:

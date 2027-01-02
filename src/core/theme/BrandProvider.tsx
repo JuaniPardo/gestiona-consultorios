@@ -1,5 +1,6 @@
 import { MantineProvider } from '@mantine/core'
 import { useEffect, useMemo, type ReactNode } from 'react'
+import { IS_DEMO } from '../mode'
 import { buildTheme, buildVariables, resolveBranding, type PartialBranding } from './theme'
 
 /** Aplica la marca de la organización activa. Sin marca, usa el tema neutro. */
@@ -9,7 +10,7 @@ export function BrandProvider({ branding, children }: { branding?: PartialBrandi
   const resolver = useMemo(() => buildVariables(brand), [brand])
 
   useEffect(() => {
-    document.title = `${brand.displayName} · Demo`
+    document.title = IS_DEMO ? `${brand.displayName} · Demo` : brand.displayName
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', brand.colors.background)
   }, [brand])
 

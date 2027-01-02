@@ -1,16 +1,20 @@
 import { useQuery, useQueryClient, type Query, type QueryClient } from '@tanstack/react-query'
 import { createContext, use, useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import { useParams } from 'react-router'
-import { authToken, isApiError, request, TOKEN_KEY } from '../http/client'
+import { authToken, isApiError, request, SESSION_ENDED, TOKEN_KEY } from '../http/client'
+import { IS_DEMO } from '../mode'
 import type { Organization } from '../organization/types'
-import { hasPermission, type Permission } from './permissions'
+import { canIn, type Permission } from './permissions'
 import type { Membership, Session } from './types'
+
+/** En la demo se elige una cuenta; con la API real se ingresa con correo y contraseña. */
+export type Credentials = { userId: string } | { email: string; password: string }
 
 interface SessionContextValue {
   session: Session | null
   isLoading: boolean
   error: unknown
-  signIn: (userId: string) => Promise<Session>
+  signIn: (credentials: Credentials) => Promise<Session>
   signOut: () => void
   retry: () => void
 }
@@ -52,15 +56,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       void client.resetQueries({ queryKey: SESSION_KEY })
       client.removeQueries({ predicate: isPrivate })
     }
+    // Venció el ingreso y no se pudo renovar: volver a pedirlo. Los borradores quedan.
+    const onEnded = () => replaceSession(client, null)
     window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
+    window.addEventListener(SESSION_ENDED, onEnded)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener(SESSION_ENDED, onEnded)
+    }
   }, [client])
 
   const signIn = useCallback(
-    async (userId: string) => {
-      const result = await request<{ token: string; session: Session }>('/session', {
+    async (credentials: Credentials) => {
+      const result = await request<{ token: string; session: Session }>(IS_DEMO ? '/session' : '/auth/login', {
         method: 'POST',
-        body: { userId },
+        body: credentials,
       })
       authToken.set(result.token)
       replaceSession(client, result.session)
@@ -70,6 +80,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   )
 
   const signOut = useCallback(() => {
+    // Sin esperar: en este equipo la sesión termina igual aunque no haya conexión.
+    if (!IS_DEMO) void request('/auth/logout', { method: 'POST' }).catch(() => undefined)
     authToken.clear()
     replaceSession(client, null)
   }, [client])
@@ -113,7 +125,7 @@ export function useOrganization(): OrganizationContext {
       organization: membership.organization,
       membership,
       session,
-      can: (permission) => hasPermission(membership.roles, permission),
+      can: (permission) => canIn(membership.organization, membership.roles, permission),
       draftKey: (name) => `${session.user.id}:${membership.organization.id}:${name}`,
     }),
     [membership, session],

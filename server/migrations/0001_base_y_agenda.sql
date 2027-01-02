@@ -1,5 +1,5 @@
--- Diseño de referencia: base multiorganización y agenda (alcance del primer piloto).
--- No es una migración de producción. Probado en PostgreSQL 16 con probar.sh.
+-- Base multiorganización y agenda (alcance del primer piloto).
+-- Una migración aplicada no se edita: los cambios van en un archivo nuevo.
 
 -- Roles de base de datos. Ninguno de los que usa la aplicación es dueño de tablas
 -- ni puede saltear las políticas de seguridad por fila (RLS).
@@ -11,6 +11,8 @@ BEGIN
       EXECUTE format('CREATE ROLE %I NOLOGIN NOSUPERUSER NOBYPASSRLS', r);
     END IF;
   END LOOP;
+  -- Quien migra puede no ser superusuario, como en Supabase: necesita actuar como dueño.
+  EXECUTE format('GRANT app_owner TO %I', current_user);
 END $$;
 
 CREATE SCHEMA IF NOT EXISTS extensions;
