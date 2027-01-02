@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, Clock } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useOrganization } from '@/core/auth/SessionProvider'
 import { isApiError } from '@/core/http/client'
+import { currencySymbol, parseMoney } from '@/core/money'
 import { addMinutes, formatDuration, formatRelativeDate, localDateOf, localTimeOf, toInstant } from '@/core/time'
 import { useProfessionals, useServices } from '@/modules/catalog/service'
 import { PatientForm } from '@/modules/patients/components/PatientForm'
@@ -36,7 +37,7 @@ export function BookingForm({ draft, onChange, onDone }: BookingFormProps) {
   const create = useCreateAppointment()
   const [pickingSlot, setPickingSlot] = useState(draft.time === null)
   const [showMore, setShowMore] = useState(Boolean(draft.note || draft.contactPreference))
-  const [missing, setMissing] = useState<{ text?: string; time?: string }>({})
+  const [missing, setMissing] = useState<{ text?: string; time?: string; amount?: string }>({})
 
   if (professionalError) return <ErrorState error={professionalError} onRetry={() => void refetch()} />
   if (!professional) return <LoadingState />
@@ -64,13 +65,15 @@ export function BookingForm({ draft, onChange, onDone }: BookingFormProps) {
   const locked = draft.uncertain && !create.isPending
 
   const save = (acceptWarnings = false) => {
+    const amountText = draft.deposited ? (draft.depositAmount ?? '').trim() : ''
     const problems = {
+      amount: amountText && !parseMoney(amountText) ? 'Escribí solo el importe. Ej.: 150' : undefined,
       text: draft.text.trim() || draft.patient ? undefined : 'Escribí un nombre o elegí una paciente',
       time: draft.time ? undefined : 'Elegí un horario',
     }
     setMissing(problems)
     if (problems.time) setPickingSlot(true)
-    if (problems.text || !draft.time) return
+    if (problems.text || problems.amount || !draft.time) return
     const start = toInstant(draft.date, draft.time, tz)
     // Queda en duda desde que sale: si el iPhone cierra la app antes de la respuesta,
     // al volver solo se puede repetir lo mismo y no se pierde ni se duplica nada.
@@ -88,6 +91,7 @@ export function BookingForm({ draft, onChange, onDone }: BookingFormProps) {
           administrativeNote: draft.note,
           contactPreference: draft.contactPreference ?? undefined,
           deposit: draft.deposited ? 'received' : 'pending',
+          depositAmountCents: parseMoney(amountText) ?? undefined,
           acceptWarnings,
         },
       },
@@ -188,6 +192,18 @@ export function BookingForm({ draft, onChange, onDone }: BookingFormProps) {
           checked={draft.deposited ?? false}
           onChange={(e) => set({ deposited: e.currentTarget.checked })}
         />
+        {draft.deposited && (
+          <TextInput
+            label={`Monto de la seña (${currencySymbol(organization)})`}
+            description="Opcional"
+            inputMode="decimal"
+            autoComplete="off"
+            maxLength={12}
+            value={draft.depositAmount ?? ''}
+            error={missing.amount}
+            onChange={(e) => set({ depositAmount: e.currentTarget.value })}
+          />
+        )}
 
         <div>
           <Button

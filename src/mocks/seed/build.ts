@@ -161,6 +161,8 @@ export function buildSeed(todayDate: LocalDate, now: Instant): SeedData {
       originalText: '',
       origin: 'google',
       deposit: deposited ? 'received' : 'pending',
+      // Algunas quedan sin monto, como puede pasar en la práctica.
+      depositAmountCents: deposited ? [10_000, 15_000, undefined, 20_000][appointments.length % 4] : undefined,
       depositRecordedAt: deposited ? bookedAt : undefined,
       confirmation: past ? 'confirmed' : 'not_requested',
       attention: !past ? 'scheduled' : roll < 5 ? 'no_show' : roll < 11 ? 'cancelled' : 'attended',

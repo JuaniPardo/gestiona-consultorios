@@ -5,6 +5,7 @@ import { formatDuration, localTimeOf, minutesBetween, type Instant } from '@/cor
 import { appointmentTitle, depositTag, missingLabel, statusOf } from '../domain/labels'
 import type { TimelineItem } from '../domain/timeline'
 import type { AppointmentView } from '../types'
+import { DepositMark } from './DepositMark'
 import classes from './DayTimeline.module.css'
 
 interface DayTimelineProps {
@@ -64,8 +65,9 @@ interface AppointmentCardProps {
 }
 
 export function AppointmentCard({ appointment, current = false, onOpen }: AppointmentCardProps) {
+  const { organization } = useOrganization()
   const status = statusOf(appointment)
-  const deposit = depositTag(appointment)
+  const deposit = depositTag(appointment, organization)
   const missing = appointment.attention === 'scheduled' ? missingLabel(appointment) : null
   return (
     <UnstyledButton className={classes.card} data-current={current || undefined} onClick={() => onOpen(appointment)}>
@@ -78,7 +80,7 @@ export function AppointmentCard({ appointment, current = false, onOpen }: Appoin
           {current && <em data-tone="brand">Ahora</em>}
           {missing && <em data-tone="warning">{missing}</em>}
           {status && <em data-tone={status.tone}>{status.text}</em>}
-          {deposit && <em data-tone={deposit.tone}>{deposit.text}</em>}
+          {deposit && <em data-tone={deposit.tone}><DepositMark tone={deposit.tone} /> {deposit.text}</em>}
         </span>
       )}
     </UnstyledButton>

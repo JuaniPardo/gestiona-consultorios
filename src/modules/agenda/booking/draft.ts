@@ -20,6 +20,8 @@ export interface BookingDraft {
   contactPreference: ContactPreference | null
   /** Ausente en borradores guardados antes de que existiera la seña. */
   deposited?: boolean
+  /** Monto tal como se escribió. */
+  depositAmount?: string
   /** Alta de paciente a medio escribir, si estaba abierta. */
   newPatient: Partial<PatientInput> | null
   /** No hubo respuesta al guardar: no sabemos si quedó. Solo cabe reintentar igual. */

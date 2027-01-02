@@ -99,26 +99,6 @@
   color: var(--gc-text-muted);
 }
 
-.legend .deposit:not(:first-child) {
+.legend span:not(:first-child) {
   margin-left: 10px;
-}
-
-.deposit {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  display: inline-grid;
-  place-items: center;
-  border: 1px dashed var(--gc-text-muted);
-  border-radius: 50%;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-  color: var(--gc-text-muted);
-}
-
-.deposit[data-tone='success'] {
-  border: 1px solid var(--mantine-color-success-6);
-  background: var(--mantine-color-success-6);
-  color: var(--mantine-color-white);
 }

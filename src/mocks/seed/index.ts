@@ -6,7 +6,7 @@ import { CORVERA } from './corvera'
 import { buildGoogleEvents } from './google'
 
 /** Subir al cambiar los datos de ejemplo: cada navegador los regenera al abrir. */
-const SEED_VERSION = 8
+const SEED_VERSION = 11
 
 export async function resetDemo(): Promise<void> {
   const now = nowInstant()

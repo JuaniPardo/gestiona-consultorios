@@ -12,6 +12,8 @@ const interval = {
   end: z.iso.datetime(),
 }
 
+const depositAmountCents = z.number().int().positive('Revisá el monto de la seña').max(100_000_000, 'Revisá el monto de la seña')
+
 const validInterval = (v: { start?: string; end?: string }) => {
   if (!v.start && !v.end) return true
   if (!v.start || !v.end) return false
@@ -30,10 +32,15 @@ export const appointmentInputSchema = z
     administrativeNote: note,
     contactPreference: z.enum(['whatsapp', 'call', 'none']).optional(),
     deposit: z.enum(['pending', 'received']).default('pending'),
+    depositAmountCents: depositAmountCents.optional(),
     /** La persona ya vio las advertencias y decidió seguir. */
     acceptWarnings: z.boolean().default(false),
   })
   .refine(validInterval, { message: 'Revisá la hora y la duración', path: ['end'] })
+  .refine((v) => v.deposit === 'received' || v.depositAmountCents === undefined, {
+    message: 'Solo un turno señado lleva monto',
+    path: ['depositAmountCents'],
+  })
   .refine((v) => v.originalText || v.patientId, {
     message: 'Escribí un nombre o elegí una paciente',
     path: ['originalText'],
@@ -54,6 +61,7 @@ export const appointmentPatchSchema = z
     contactPreference: z.enum(['whatsapp', 'call', 'none']).nullable().optional(),
     confirmation: z.enum(['not_requested', 'pending', 'confirmed', 'declined']).optional(),
     deposit: z.enum(['pending', 'received']).optional(),
+    depositAmountCents: depositAmountCents.nullable().optional(),
     attention: z.enum(['scheduled', 'waiting', 'in_consultation', 'attended', 'no_show', 'cancelled']).optional(),
     acceptWarnings: z.boolean().default(false),
   })

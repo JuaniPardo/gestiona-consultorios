@@ -1,3 +1,5 @@
+import { formatMoney } from '@/core/money'
+import type { Organization } from '@/core/organization/types'
 import { patientName } from '@/modules/patients/types'
 import type { AppointmentView, AttentionStatus, ConfirmationStatus, ContactPreference, SyncStatus } from '../types'
 
@@ -38,8 +40,14 @@ export const CONTACT_LABELS: Record<ContactPreference, string> = {
 }
 
 /** La seña va aparte del estado: «Confirmado» y «Sin seña» pueden ser ciertos a la vez. */
-export function depositTag(a: AppointmentView): { text: string; tone: 'success' | 'neutral' } | null {
-  if (a.deposit === 'received') return { text: 'Señado', tone: 'success' }
+export function depositTag(
+  a: AppointmentView,
+  organization: Pick<Organization, 'currency' | 'locale'>,
+): { text: string; tone: 'success' | 'neutral' } | null {
+  if (a.deposit === 'received') {
+    const amount = a.depositAmountCents && formatMoney(a.depositAmountCents, organization)
+    return { text: amount ? `Señado ${amount}` : 'Señado', tone: 'success' }
+  }
   return a.attention === 'scheduled' ? { text: 'Sin seña', tone: 'neutral' } : null
 }
 

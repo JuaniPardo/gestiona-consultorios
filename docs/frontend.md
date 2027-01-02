@@ -83,7 +83,8 @@ WebKit, el motor de Safari; eso no reemplaza la prueba en los equipos reales.
 - **Diferencias con la API propuesta.** La demo lee `GET /reconciliation`, crea la ficha y completa el turno en dos
   pasos, y guarda los bloqueos como eventos en vez de turnos de tipo bloqueo.
 - **Seña.** `deposit` dice si la reserva está señada (`received`) o no (`pending`). Es independiente de la confirmación,
-  sigue al turno aunque se mueva o se corrija la paciente, y no viaja a Google. No guarda monto ni medio de pago.
+  sigue al turno aunque se mueva o se corrija la paciente, y no viaja a Google. El monto
+  (`depositAmountCents`, en centavos) es opcional y solo existe si está señado. No guarda medio de pago.
 - **Semana.** FullCalendar 6, solo con sus complementos de licencia MIT. Recibe la hora escrita del consultorio
   (`calendarTime.ts`), por eso no depende de la zona de la MacBook.
 

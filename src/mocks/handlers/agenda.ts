@@ -339,6 +339,10 @@ export const agendaHandlers = [
         if (pending.includes('start') && next.confirmation === 'confirmed' && !changes.confirmation) {
           next.confirmation = 'pending'
         }
+        if (next.deposit !== 'received' && changes.depositAmountCents) {
+          throw new HttpProblem('validation', 'Solo un turno señado lleva monto')
+        }
+        if (next.deposit === 'pending') next.depositAmountCents = undefined
         if (pending.includes('deposit')) {
           next.depositRecordedAt = next.deposit === 'received' ? nowInstant() : undefined
         }
