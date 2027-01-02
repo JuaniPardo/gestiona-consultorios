@@ -84,12 +84,14 @@ describe('completar turnos', () => {
   })
 
   it('avisa si la paciente ya tiene turno ese día y permite mantener ambos', async () => {
+    // Ficha propia: según el día, las de ejemplo ya pueden tener otro turno ese lunes.
+    await db.patients.add({ ...(await db.patients.get('pat_005'))!, id: 'pat_sin_turnos' })
     const [maria, ana] = [await row('María Botox'), await row('Ana Pérez')]
-    await api.complete(ORG, ana.id, { version: 1, patientId: 'pat_005' })
-    const error = await failure(api.complete(ORG, maria.id, { version: 1, patientId: 'pat_005' }))
+    await api.complete(ORG, ana.id, { version: 1, patientId: 'pat_sin_turnos' })
+    const error = await failure(api.complete(ORG, maria.id, { version: 1, patientId: 'pat_sin_turnos' }))
     expect(error.code).toBe('possible_duplicate')
     expect(error.details).toMatchObject({ appointments: [{ id: ana.id }] })
-    await api.complete(ORG, maria.id, { version: 1, patientId: 'pat_005', acceptSameDay: true })
+    await api.complete(ORG, maria.id, { version: 1, patientId: 'pat_sin_turnos', acceptSameDay: true })
   })
 
   it('cambiar de paciente borra la confirmación de la anterior; sumar el servicio la conserva', async () => {
