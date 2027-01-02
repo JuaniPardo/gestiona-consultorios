@@ -1,0 +1,50 @@
+# Diseño del backend
+
+Propuesta para la etapa P0 de la guía de producto (secciones 06 a 13, 17 y 18, pendiente V06).
+Es diseño: no hay servicios creados ni código de producción. Precios consultados el 1 de enero de 2027.
+
+## Resumen
+
+- **Una base PostgreSQL compartida, separada por organización.** Cada fila lleva su organización y la base
+  rechaza por sí misma lecturas y vínculos cruzados, aunque la API tenga un error.
+- **La base impide la doble reserva**, también cuando dos personas guardan a la vez.
+- **Lo clínico vive aparte.** Ni la plataforma ni el titular por ser titular pueden leerlo. Hace falta rol
+  médico y relación asistencial con esa paciente.
+- **Alojamiento recomendado:** Supabase Pro en San Pablo para base, acceso y archivos, más una API propia en
+  Fly.io en la misma ciudad. Entre **USD 32 y 38 por mes** estimados, sin impuestos.
+- **El primer piloto usa solo agenda y pacientes.** Historia y fotos quedan diseñadas y se agregan después sin
+  rehacer lo anterior.
+
+## Documentos
+
+| Documento | Contenido |
+|---|---|
+| [01 · Modelo de datos](01-modelo-de-datos.md) | Entidades, aislamiento y reglas que aplica la base |
+| [02 · Roles y permisos](02-roles-y-permisos.md) | Matriz por acción y dónde se controla |
+| [03 · API](03-api.md) | Reglas comunes; el contrato está en [openapi.yaml](openapi.yaml) y coincide con lo que usa la demo |
+| [04 · Backend y alojamiento](04-backend-y-alojamiento.md) | Opciones, costos, respaldo y recomendación |
+| [sql/](sql/) | Esquema de referencia y pruebas ejecutables |
+
+## Entregas
+
+| Entrega | Incluye | Archivos |
+|---|---|---|
+| A · Piloto de agenda | Organización, equipo, pacientes (ficha administrativa), turnos, bloqueos, «Completar turnos», auditoría | `01` |
+| A+ · Google | Importar, vincular y, al final, escribir en Google | `02` |
+| B · Consulta | Historia, plan, seguimientos y fotos | `03` |
+| Propuesto | Consentimiento informado, alergias, lote y complicaciones | `04`, **sin validar con la médica titular** |
+
+Para que el piloto no obligue a cargar dos veces, conviene sumar la lectura de Google (P1) antes de empezar a
+usarlo con turnos reales.
+
+## Decisiones pendientes
+
+| Decisión | Quién | Propuesta incluida en el diseño |
+|---|---|---|
+| Proveedor y presupuesto | Juan | Supabase + Fly.io |
+| Cuánta información se acepta perder ante una falla | Juan | Hasta 1 hora, con copia propia cada hora |
+| Acceso clínico entre profesionales | Médica titular | Cada una ve a quienes atiende; habilitarse sin turno o compartir exige un motivo |
+| Perfil «Ampliado» de Google | Juan | No incluirlo: muestra tratamiento y teléfono. Se puede agregar después |
+| Seña: medio de pago, devolución y plazo para señar | Juan | Por ahora se registra si se señó y el monto |
+| Agregados clínicos (`04`) | Médica titular | Revisarlos con ella antes de la entrega B |
+| Conservación y tratamiento de datos de salud | Asesoría local | Ver [requisitos por confirmar](04-backend-y-alojamiento.md#requisitos-locales-por-confirmar) |
