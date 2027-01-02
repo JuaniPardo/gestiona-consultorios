@@ -14,6 +14,8 @@ security:
 tags:
   - name: Sesión
     description: Identidad y organizaciones
+  - name: Plataforma
+    description: Administración general, sin datos de pacientes ni turnos
   - name: Equipo
     description: Invitaciones y accesos
   - name: Agenda
@@ -231,9 +233,9 @@ paths:
   /platform/organizations:
     get:
       tags:
-        - Sesión
+        - Plataforma
       operationId: listPlatformOrganizations
-      summary: Instituciones, para la plataforma
+      summary: Consultorios y su titular
       description: "Permiso: platform.organizations.manage. Sin datos de pacientes ni turnos."
       responses:
         "200":
@@ -243,11 +245,88 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Organization"
+                  $ref: "#/components/schemas/PlatformOrganization"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - Plataforma
+      operationId: createOrganization
+      summary: Crear un consultorio e invitar a su titular
+      description: "Permiso: platform.organizations.manage. La invitación vale 14 días y no se envía ningún correo. No lleva clave de idempotencia: un nombre repetido se rechaza."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewOrganizationInput"
+      responses:
+        "201":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformOrganization"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /platform/organizations/{orgId}:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    patch:
+      tags:
+        - Plataforma
+      operationId: setOrganizationStatus
+      summary: Suspender o reactivar un consultorio
+      description: "Permiso: platform.organizations.manage. Rige en el pedido siguiente, para todo su equipo. No borra nada."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationStatusInput"
+      responses:
+        "204":
+          description: Hecho, sin contenido
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /platform/organizations/{orgId}/owner-invitation:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    put:
+      tags:
+        - Plataforma
+      operationId: inviteOwner
+      summary: Invitar a la persona titular
+      description: "Permiso: platform.organizations.manage. Reemplaza la pendiente. Solo mientras el consultorio no tenga titular con acceso."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnerInvitationInput"
+      responses:
+        "204":
+          description: Hecho, sin contenido
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
   /organizations/{orgId}/team:
     parameters:
       - $ref: "#/components/parameters/orgId"
@@ -4483,6 +4562,73 @@ components:
         - patientQuery
         - candidateCount
       type: object
+    PlatformOrganization:
+      type: object
+      required: [id, slug, name, status, owners]
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+        status:
+          enum: [active, suspended]
+          type: string
+        owners:
+          description: Titulares con acceso.
+          type: array
+          items:
+            type: object
+            required: [name, email]
+            properties:
+              name:
+                type: string
+              email:
+                type: string
+            additionalProperties: false
+        invitation:
+          description: Sin aceptar, también vencida. Solo si nadie administra el consultorio todavía.
+          type: object
+          required: [email, isDoctor, expiresAt]
+          properties:
+            email:
+              type: string
+            isDoctor:
+              type: boolean
+            expiresAt:
+              $ref: "#/components/schemas/Instant"
+          additionalProperties: false
+      additionalProperties: false
+    OwnerInvitationInput:
+      type: object
+      required: [email, isDoctor]
+      properties:
+        email:
+          type: string
+        isDoctor:
+          description: Si además atiende pacientes.
+          type: boolean
+      additionalProperties: false
+    NewOrganizationInput:
+      type: object
+      required: [name, email, isDoctor]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        isDoctor:
+          type: boolean
+      additionalProperties: false
+    OrganizationStatusInput:
+      type: object
+      required: [status]
+      properties:
+        status:
+          enum: [active, suspended]
+          type: string
+      additionalProperties: false
     Team:
       type: object
       required:

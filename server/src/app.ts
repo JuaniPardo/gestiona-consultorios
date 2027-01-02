@@ -14,6 +14,7 @@ import { encounterRoutes } from './routes/encounters'
 import { followUpRoutes } from './routes/followUps'
 import { patientRoutes } from './routes/patients'
 import { photoRoutes } from './routes/photos'
+import { platformRoutes } from './routes/platform'
 import { reconciliationRoutes } from './routes/reconciliation'
 import { sessionRoutes } from './routes/session'
 import { teamRoutes } from './routes/team'
@@ -47,6 +48,7 @@ export function createApp(deps: Deps) {
     return c.json({ status: 'ok' })
   })
   app.route('/api/v1', sessionRoutes(deps))
+  app.route('/api/v1', platformRoutes(deps))
   app.route('/api/v1', taskRoutes(deps))
   const modules = [
     agendaRoutes, patientRoutes, reconciliationRoutes, clinicalRoutes, encounterRoutes, followUpRoutes, photoRoutes, teamRoutes,

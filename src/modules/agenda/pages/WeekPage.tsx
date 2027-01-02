@@ -7,7 +7,8 @@ import { blockingError } from '@/core/http/blockingError'
 import { isApiError } from '@/core/http/client'
 import { dayRange, formatRelativeDate, localDateOf, localTimeOf, type Instant } from '@/core/time'
 import { Page } from '@/shared/Page'
-import { ErrorState, LoadingState } from '@/shared/states'
+import { ErrorState } from '@/shared/states'
+import { AgendaLoading } from '../components/AgendaLoading'
 import { AgendaTabs } from '../components/AgendaTabs'
 import { AppointmentSheet } from '../components/AppointmentSheet'
 import { RefreshButton } from '../components/RefreshButton'
@@ -118,7 +119,7 @@ export default function WeekPage() {
           }}
         />
       ) : !appointments.data || !professional ? (
-        <LoadingState label="Cargando la semana" />
+        <AgendaLoading label="Cargando la semana" />
       ) : isList ? (
         <WeekList appointments={appointments.data} timezone={tz} onOpen={(a) => setOpen(a.id)} />
       ) : (

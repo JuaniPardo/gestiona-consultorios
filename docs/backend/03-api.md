@@ -17,6 +17,7 @@ Salvo las de sesión, todas empiezan con `/api/v1/organizations/{orgId}`.
 | Sesión | `POST /auth/login`, `/auth/refresh` y `/auth/logout`, `GET /auth/options`, `POST /auth/google/start` y `/auth/google`, `GET /session`, `GET /platform/organizations` | A |
 | Equipo | `team`: integrantes, invitar, cancelar y suspender | A |
 | Agenda | Turnos, disponibilidad y otros calendarios | A |
+| Administración general | `platform/organizations`: crear, invitar titular, suspender y reactivar | A+ |
 | Google Calendar | `calendar-connection`: conectar, cambiar cómo se ve, desconectar, leer y enviar. `POST /tasks/calendar-sync`, para Cloud Scheduler | A+ |
 | Completar turnos | `reconciliation`, `complete`, `unlink`, clasificar eventos | A |
 | Pacientes y catálogo | Buscar, alta, ficha, servicios y abreviaturas | A |
@@ -37,7 +38,7 @@ caché.
 responde 412 con la versión vigente y la app conserva lo escrito. Repetir un cambio que ya se aplicó no es un error.
 
 **Reintentos.** Las altas exigen `Idempotency-Key`. Repetir la clave devuelve el mismo resultado; usarla con otros datos
-da error. Se conserva 24 horas. Empezar y cerrar una consulta, o invitar, no la necesitan: repetirlas devuelve lo ya guardado.
+da error. Se conserva 24 horas. Empezar y cerrar una consulta, o invitar, no la necesitan: repetirlas devuelve lo ya guardado. Crear un consultorio tampoco: un nombre repetido se rechaza.
 
 **Errores** con `code`, `message` y `details`. La app decide por `code`, nunca por el texto.
 

@@ -10,10 +10,11 @@ import { PatientForm } from '@/modules/patients/components/PatientForm'
 import { PatientMatches, patientFromQuery } from '@/modules/patients/components/PatientMatches'
 import { SelectedPatient } from '@/modules/patients/components/PatientSelector'
 import { Chip } from '@/shared/Chip'
-import { ErrorState, LoadingState } from '@/shared/states'
+import { ErrorState } from '@/shared/states'
 import { SheetFooter } from '@/shared/Sheet'
 import { SaveIssue } from '../components/SaveIssue'
 import { SlotPicker } from '../components/SlotPicker'
+import { AgendaLoading } from '../components/AgendaLoading'
 import { useDefaultProfessional } from '../components/useProfessional'
 import { interpretText } from '../domain/interpret'
 import { CONTACT_LABELS } from '../domain/labels'
@@ -40,7 +41,7 @@ export function BookingForm({ draft, onChange, onDone }: BookingFormProps) {
   const [missing, setMissing] = useState<{ text?: string; time?: string; amount?: string }>({})
 
   if (professionalError) return <ErrorState error={professionalError} onRetry={() => void refetch()} />
-  if (!professional) return <LoadingState />
+  if (!professional) return <AgendaLoading />
   const professionalId = draft.professionalId ?? professional.id
 
   const set = (patch: Partial<BookingDraft>) => {

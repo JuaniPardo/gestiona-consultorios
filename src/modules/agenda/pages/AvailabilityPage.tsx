@@ -9,10 +9,11 @@ import { formatDuration, formatLongDate, formatRelativeDate, localDateOf, localT
 import { Chip, ChipGroup } from '@/shared/Chip'
 import { Page } from '@/shared/Page'
 import { Sheet, SheetFooter } from '@/shared/Sheet'
-import { ErrorState, LoadingState } from '@/shared/states'
+import { ErrorState } from '@/shared/states'
 import { useBooking } from '../booking/BookingProvider'
 import { DateButton } from '../components/DateButton'
 import { DURATIONS, IncompleteAvailability, slotHint } from '../components/SlotPicker'
+import { AgendaLoading } from '../components/AgendaLoading'
 import { useDefaultProfessional } from '../components/useProfessional'
 import { slotsToText } from '../domain/shareText'
 import { useAvailability } from '../service'
@@ -114,7 +115,7 @@ export function AvailabilityPage() {
       {error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : !data ? (
-        <LoadingState label="Buscando horarios" />
+        <AgendaLoading label="Buscando horarios" />
       ) : (
         <div className={classes.results}>
           <IncompleteAvailability sources={data.unavailableSources} />

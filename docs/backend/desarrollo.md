@@ -70,8 +70,8 @@ Cuentas de ejemplo, todas con la contraseña `AUTH_LOCAL_PASSWORD`: `patricia@co
 
 ## Historia, pendientes y fotos
 
-- **Encenderlos.** Cada institución necesita los módulos `clinical` y `follow_ups`. Todavía no hay pantalla: se cargan en
-  `organization_modules` con `platform_allowed` y `org_enabled`. Los datos de ejemplo ya los traen.
+- **Encenderlos.** Cada institución necesita los módulos `clinical` y `follow_ups`. Los creados desde la administración
+  general y los datos de ejemplo ya los traen. Todavía no hay pantalla para apagarlos: es `organization_modules`.
 - **Acceso.** `asTreatingDoctor` comprueba rol, institución y relación asistencial. La base repite el control: si la API se
   equivoca, no devuelve filas.
 - **Subir una foto.** El celular pide permiso, sube directo a `incoming/` y avisa. La API baja el archivo, comprueba que sea JPG, PNG
@@ -124,6 +124,27 @@ No hay variables que configurar: el botón aparece solo, en un minuto, cuando Su
    `https://<dirección de la app>/ingreso/google` en *Redirect URLs*.
 
 Se pide solo nombre y correo. Con esos datos Google no exige verificación ni lista de personas de prueba.
+
+## Administración general
+
+En `/plataforma`, la cuenta con rol `SUPER_ADMIN` crea consultorios, invita a su titular y los suspende o reactiva. No hace falta
+volver a publicar ni tocar la base. Ese rol no ve turnos, pacientes ni equipo: solo el nombre y el correo de las titulares.
+
+- **Consultorio nuevo.** Empieza con historia y pendientes encendidos, los servicios «Consulta» y «Control» de 30 minutos, y la marca neutra.
+  La primera médica recibe un horario de lunes a viernes de 9 a 17. Zona horaria, moneda y teléfonos son de Bolivia.
+- **Invitación.** Vale 14 días y hay una sola pendiente: volver a invitar la reemplaza. Cuando ya hay una titular, el equipo lo maneja ella.
+- **Suspender.** Corta el acceso de todo el equipo en el pedido siguiente y detiene Google Calendar. No borra nada.
+
+### Elegir la cuenta
+
+Una sola vez, en el editor SQL de Supabase, con una cuenta que ya haya entrado a la app:
+
+```sql
+SELECT app.set_platform_admin('correo@ejemplo.com');
+```
+
+Deja a esa cuenta como la única de administración general, así que también le quita el rol a la de ejemplo (`juan@plataforma.test`).
+No cambia sus roles en ningún consultorio. Ningún usuario de la app puede correrlo.
 
 ## Google Calendar
 

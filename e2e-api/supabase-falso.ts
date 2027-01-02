@@ -97,6 +97,8 @@ if (process.argv[2] === 'servir') {
   const { url } = await startFakeSupabase(Number(process.argv[3]), [
     { email: 'medica.invitada@example.com', name: 'Lucía Invitada' },
     { email: 'sin.invitacion@example.com', name: 'Cuenta Ajena' },
+    { email: 'titular.nueva@example.com', name: 'Valeria Nueva' },
+    { email: 'titular.sola@example.com', name: 'Berta Sola' },
   ])
   console.log(`Supabase falso en ${url}`)
 }

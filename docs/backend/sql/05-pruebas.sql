@@ -179,6 +179,11 @@ RESET ROLE; SET ROLE app_platform;
 SELECT t.as_user('root', '');
 SELECT t.ok('super admin ve instituciones', (SELECT count(*) FROM organizations) = 2);
 SELECT t.fails('super admin no ve pacientes', '42501', $$SELECT 1 FROM app.patients$$);
+SELECT t.fails('super admin no suma otra titular a un consultorio en marcha', '42501', $$
+  INSERT INTO app.invitations (organization_id, email, roles, invited_by, expires_at)
+  VALUES (t.id('corvera'), 'otra@x.test', '{OWNER,DOCTOR}', t.id('root'), now() + interval '1 day')$$);
+SELECT t.fails('nadie se da la administración general desde la app', '42501', $$SELECT app.set_platform_admin('titular@x.test')$$);
+SELECT t.fails('ni escribiendo en la tabla', '42501', $$INSERT INTO app.platform_role_assignments VALUES (t.id('titular'), 'SUPER_ADMIN')$$);
 SELECT t.as_user('titular', '');
 SELECT t.ok('quien no es super admin no ve instituciones por esa vía', (SELECT count(*) FROM organizations) = 0);
 
