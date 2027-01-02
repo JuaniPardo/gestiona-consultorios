@@ -111,7 +111,7 @@ export function addClinicalData(base: SeedData, todayDate: LocalDate, now: Insta
 
   // ---- Recorrido de María Fernández: tres visitas, sin otros turnos pasados suyos
   const usable = (date: LocalDate) =>
-    CORVERA_HOURS.some((h) => h.weekday === weekdayOf(date) && h.to === '19:00') &&
+    CORVERA_HOURS.some((h) => h.weekday === weekdayOf(date) && h.to >= '16:00') &&
     !HOLIDAYS.some(([holiday]) => holiday === date)
   const storyAppointment = (daysAgo: number, service: string, durationMin: number, text: string): Appointment => {
     let date = addDays(todayDate, -daysAgo)

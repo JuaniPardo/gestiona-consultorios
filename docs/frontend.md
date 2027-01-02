@@ -85,9 +85,12 @@ WebKit, el motor de Safari; eso no reemplaza la prueba en los equipos reales.
 - **Semana.** FullCalendar 6, solo con sus complementos de licencia MIT. Recibe la hora escrita del consultorio
   (`calendarTime.ts`), por eso no depende de la zona de la MacBook.
 
+## Horario de atención
+
+Lunes a viernes de 9:00 a 17:00 y sábados de 9:00 a 12:00, confirmado por el consultorio. Está en `CORVERA_HOURS`.
+
 ## Supuestos de la demo
 
-- Atención de lunes a viernes de 9:00 a 12:30 y de 14:30 a 19:00, y sábados de 9:00 a 13:00.
 - Catálogo, duraciones y abreviaturas de ejemplo.
 - Los teléfonos empiezan con 5 para que no puedan pertenecer a una persona real.
 - El próximo lunes trae las cuatro reservas de ejemplo de «Completar turnos».
