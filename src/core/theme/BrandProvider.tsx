@@ -14,13 +14,7 @@ export function BrandProvider({ branding, children }: { branding?: PartialBrandi
   }, [brand])
 
   return (
-    <MantineProvider
-      // jsdom no calcula posiciones: sin esto, Mantine oculta los menús al creer que su botón no se ve.
-      env={import.meta.env.MODE === 'test' ? 'test' : 'default'}
-      theme={theme}
-      cssVariablesResolver={resolver}
-      forceColorScheme="light"
-    >
+    <MantineProvider theme={theme} cssVariablesResolver={resolver} forceColorScheme="light">
       {children}
     </MantineProvider>
   )
