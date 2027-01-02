@@ -116,6 +116,17 @@ Los eventos llevan identificadores, no datos personales.
   alcanza a la foto. Sin registro no hay autorización, y la base no deja registrar una copia sin ella.
 - **Alertas** en texto libre. Retirar una conserva quién y cuándo.
 
+- **Archivos.** La base no guarda imágenes ni direcciones, solo la ficha de cada foto. La fila aparece recién cuando la API recibió
+  y comprobó la imagen.
+- **Registro de lecturas.** Abrir una historia, una galería o un original queda anotado con quién y cuándo, una vez por hora.
+
+### «Todas las fotos»
+
+**Supuesto sin validar:** autorizar todas incluye las que se tomen después. Para cambiarlo alcanza con poner en `false`
+`ALL_PHOTOS_INCLUDE_FUTURE`, en `src/modules/photos/domain/consent.ts`: cambian los textos y las autorizaciones nuevas. Cada
+decisión guarda con qué regla se registró (`includes_future`), así que lo ya autorizado no cambia de alcance. Un rechazo o
+una revocación general siempre alcanzan también a las próximas.
+
 ## Propuesto, sin validar con la médica titular
 
 Está en [04-propuesto-sin-validar.sql](sql/04-propuesto-sin-validar.sql), aparte para poder descartarlo:
@@ -129,6 +140,6 @@ Está en [04-propuesto-sin-validar.sql](sql/04-propuesto-sin-validar.sql), apart
 
 ## Cómo probarlo
 
-`sql/probar.sh` crea una base temporal, aplica las migraciones y el diseño pendiente, ejecuta 68 comprobaciones y la borra. Requiere un
+`sql/probar.sh` crea una base temporal, aplica las migraciones y el diseño pendiente, ejecuta 77 comprobaciones y la borra. Requiere un
 PostgreSQL 16 **local de prueba** con `psql` y un superusuario. Se ejecutó completo en PostgreSQL 16; falta repetirlo
 en el proveedor elegido y probar volumen. Los pedidos simultáneos se prueban en `server/test`.

@@ -8,6 +8,7 @@ import { today } from '@/core/time'
 import { formatHistoryInstant } from '@/modules/clinical/domain/labels'
 import { Fields } from '@/shared/Fields'
 import { SheetFooter } from '@/shared/Sheet'
+import { includesFuture } from '../domain/consent'
 import { photoLabel, visitTitle } from '../domain/labels'
 import { decisionSchema, type DecisionInput } from '../schemas'
 import { useDecide } from '../service'
@@ -95,7 +96,7 @@ export function DecisionForm({ use, patientId, record, onDone }: DecisionFormPro
               }}
             >
               <Stack gap="sm" mt="sm">
-                <Radio value="all" label="Todas, también las próximas" />
+                <Radio value="all" label={includesFuture(decision ?? 'granted') ? 'Todas, también las próximas' : 'Todas las que hay hasta hoy'} />
                 {withPhotos.length > 0 && <Radio value="encounter" label="Las de una visita" />}
                 {record.photos.length > 0 && <Radio value="photos" label="Solo las que elija" />}
               </Stack>

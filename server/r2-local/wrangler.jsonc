@@ -1,0 +1,16 @@
+{
+  // R2 simulado en esta computadora. No usa ninguna cuenta ni crea nada en Cloudflare.
+  "name": "r2-local",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "r2_buckets": [
+    {
+      "binding": "FOTOS",
+      "bucket_name": "fotos-local",
+      "local_dev": {
+        // Valores inventados: solo sirven para este simulador.
+        "experimental_s3_credentials": { "accessKeyId": "solo-local", "secretAccessKey": "solo-local" }
+      }
+    }
+  ]
+}

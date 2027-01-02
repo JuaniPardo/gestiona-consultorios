@@ -145,6 +145,19 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   return (await response.json().catch(() => null)) as T
 }
 
-/** Para archivos privados: viajan con la sesión, nunca con una dirección pública. */
+/**
+ * Pide o sube un archivo con una dirección temporal que entregó la API. Va directo al
+ * almacenamiento: sin la sesión y sin dejar copia en el navegador.
+ */
+export async function transfer(url: string, init: Pick<RequestInit, 'method' | 'body' | 'headers' | 'signal'> = {}): Promise<Response> {
+  const response = await fetch(url, { ...init, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }).catch((error: unknown) => {
+    if (init.signal?.aborted) throw error
+    throw new ApiError(0, { code: 'network', message: 'No hubo respuesta. Probá de nuevo.' })
+  })
+  if (!response.ok) throw new ApiError(response.status, { code: 'provider_unavailable', message: 'No se pudo llegar a la foto. Probá de nuevo.' })
+  return response
+}
+
+/** Demo: la API simulada entrega el archivo en la misma respuesta. */
 export const requestFile = async (path: string, options: RequestOptions = {}): Promise<Blob> =>
   (await send(path, options)).blob()

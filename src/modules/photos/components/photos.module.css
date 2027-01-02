@@ -170,3 +170,10 @@
     align-items: start;
   }
 }
+
+.qr {
+  display: block;
+  width: min(100%, 15rem);
+  margin: var(--mantine-spacing-md) auto 0;
+  background: #fff;
+}

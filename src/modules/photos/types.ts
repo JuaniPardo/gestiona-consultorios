@@ -30,8 +30,8 @@ export type ImageUse = (typeof IMAGE_USES)[number]
 export type DecisionUse = ImageUse | 'clinical_documentation'
 
 export type DecisionScope =
-  /** Todas las fotos de la paciente, también las que se tomen después. */
-  | { kind: 'all' }
+  /** Todas las de la paciente. `includesFuture: false` deja afuera las tomadas después de decidir. */
+  | { kind: 'all'; includesFuture?: boolean }
   | { kind: 'encounter'; encounterId: string }
   | { kind: 'photos'; photoIds: string[] }
 
@@ -82,6 +82,19 @@ export interface CaptureLink {
   confirmedAt?: Instant
   /** La médica abrió otra vinculación después: esta ya no recibe fotos. */
   replacedBy?: string
+}
+
+/** Permiso para subir una imagen directo al almacenamiento. Sirve una vez y por minutos. */
+export interface PhotoUpload {
+  id: string
+  url: string
+  expiresAt: Instant
+}
+
+/** Dirección de una imagen privada. Vence en segundos. */
+export interface SignedUrl {
+  url: string
+  expiresAt: Instant
 }
 
 /** Lo que hace falta de una visita para ubicar sus fotos. */

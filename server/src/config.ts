@@ -17,11 +17,20 @@ const schema = z
     AUTH_API_KEY: z.string().optional(),
     /** Encabezado con la dirección de quien se conecta, si hay un intermediario de confianza. */
     CLIENT_IP_HEADER: z.string().optional(),
+    /** Almacenamiento privado de fotos con la interfaz de S3. En R2, https://<cuenta>.r2.cloudflarestorage.com */
+    STORAGE_ENDPOINT: z.url().optional(),
+    STORAGE_BUCKET: z.string().optional(),
+    /** Clave de R2 limitada a ese bucket, con lectura y escritura de objetos. */
+    STORAGE_ACCESS_KEY_ID: z.string().optional(),
+    STORAGE_SECRET_ACCESS_KEY: z.string().optional(),
     /** Carpeta con la app compilada, para servir todo desde la misma dirección. */
     STATIC_DIR: z.string().optional(),
   })
   .superRefine((v, ctx) => {
     const fail = (message: string) => ctx.addIssue({ code: 'custom', message })
+    const storage = [v.STORAGE_ENDPOINT, v.STORAGE_BUCKET, v.STORAGE_ACCESS_KEY_ID, v.STORAGE_SECRET_ACCESS_KEY].filter(Boolean).length
+    if (storage > 0 && storage < 4) fail('Para las fotos hacen falta las cuatro variables STORAGE_*')
+    if (v.NODE_ENV === 'production' && v.STORAGE_ENDPOINT && !v.STORAGE_ENDPOINT.startsWith('https:')) fail('STORAGE_ENDPOINT tiene que usar https')
     if (v.AUTH_PROVIDER === 'local' && v.NODE_ENV === 'production') fail('El ingreso local no se permite en producción')
     if (v.AUTH_PROVIDER === 'local' && !v.AUTH_LOCAL_PASSWORD) fail('Falta AUTH_LOCAL_PASSWORD')
     if (v.AUTH_PROVIDER === 'supabase' && !(v.AUTH_URL && v.AUTH_API_KEY)) fail('Faltan AUTH_URL y AUTH_API_KEY')

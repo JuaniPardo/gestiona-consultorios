@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { addPatient, admin, app, at, call, createOrganization, createUser, newKey, type Member, type TestOrganization } from './harness'
+import { addPatient, admin, app, as, at, call, createOrganization, createUser, newKey, takePhoto, visit, type Member, type TestOrganization } from './harness'
 
 let corvera: TestOrganization
 let aurora: TestOrganization
@@ -15,6 +15,20 @@ let turno: { id: string }
 let pacienteAjena: { id: string }
 let servicioAjeno: string
 let turnoAjeno: { id: string }
+let colega: Member
+let visita: { id: string; outcome: { followUpId?: string } }
+let foto: { id: string }
+let copia: { id: string }
+let vinculo: { id: string }
+
+/** Cuántas filas clínicas hay de la paciente: un intento rechazado no puede cambiar nada. */
+const clinicalRows = async () => {
+  const counts: Record<string, number> = {}
+  for (const table of ['encounters', 'encounter_versions', 'plan_revisions', 'initial_summaries', 'clinical_alerts', 'photos', 'photo_copies', 'image_use_decisions', 'access_grants', 'capture_links']) {
+    counts[table] = (await admin.query(`SELECT count(*)::int AS n FROM clinical.${table} WHERE patient_id = $1`, [paciente.id])).rows[0].n
+  }
+  return counts
+}
 
 const reservation = (professionalId: string, extra = {}) => ({
   professionalId, start: at('09:00'), end: at('09:30'), originalText: 'María Botox', ...extra,
@@ -37,6 +51,16 @@ beforeAll(async () => {
   turnoAjeno = (await call('POST', aurora.path('/appointments'), {
     token: ajena.token, key: newKey(), body: reservation(ajena.professionalId!, { patientId: pacienteAjena.id }),
   })).body
+
+  colega = await corvera.member('colega', ['DOCTOR'])
+  const medica = as(corvera, titular)
+  await medica.post(`/patients/${paciente.id}/access-grants`, { reason: 'Llegó sin turno' })
+  visita = await visit(medica, paciente.id, {
+    outcome: { type: 'follow_up', kind: 'control', reason: 'Ver evolución', reviewOn: '2030-02-01', responsibleUserId: recepcion.userId },
+  })
+  ;({ foto, vinculo } = await takePhoto(medica, paciente.id, visita.id))
+  await medica.post(`/patients/${paciente.id}/image-decisions`, { use: 'teaching', decision: 'granted', scope: { kind: 'all' }, evidence: 'Firmada' })
+  copia = (await medica.post(`/patients/${paciente.id}/photos/${foto.id}/copies`, { use: 'teaching' })).body
 })
 
 const period = `from=${at('00:00')}&to=${at('23:59')}`
@@ -63,7 +87,52 @@ const operations = (org: TestOrganization): [string, string, unknown?][] => [
   ['GET', org.path(`/patients/${paciente.id}`)],
   ['POST', org.path('/patients'), { firstName: 'Intrusa' }],
   ['PATCH', org.path(`/patients/${paciente.id}`), { version: 1, firstName: 'Cambiada' }],
+  ['GET', org.path('/follow-ups')],
+  ['GET', org.path('/follow-up-assignees')],
+  ['PATCH', org.path(`/follow-ups/${visita.outcome.followUpId}`), { action: 'resolve', version: 1 }],
 ]
+const X = '00000000-0000-4000-8000-000000000000'
+/** Todo lo que toca historia, fotos o autorizaciones de una paciente. */
+const clinicalOperations = (org: TestOrganization): [string, string, unknown?][] => {
+  const p = `/patients/${paciente.id}`
+  const draft = { reason: '', objective: '', evaluation: '', indications: '', procedures: [] }
+  return [
+    ['GET', org.path(`${p}/clinical-record`)],
+    ['POST', org.path(`${p}/plan-revisions`), { baseRevision: 0, change: { type: 'add', status: 'agreed', title: 'Intruso' } }],
+    ['POST', org.path(`${p}/initial-summary`), { text: 'Intruso', asOf: '2026-01-01', source: 'x' }],
+    ['POST', org.path(`${p}/alerts`), { text: 'Intrusa' }],
+    ['DELETE', org.path(`${p}/alerts/${X}`)],
+    ['POST', org.path(`${p}/encounters`), {}],
+    ['PUT', org.path(`${p}/encounters/${visita.id}`), { version: 1, content: draft }],
+    ['DELETE', org.path(`${p}/encounters/${visita.id}`)],
+    ['POST', org.path(`${p}/encounters/${visita.id}/close`), { version: 1, outcome: { type: 'on_demand' } }],
+    ['POST', org.path(`${p}/encounters/${visita.id}/amendments`), { baseNumber: 0, content: draft, reason: 'x' }],
+    ['GET', org.path(`${p}/photos`)],
+    ['GET', org.path(`${p}/photos/${foto.id}/original`)],
+    ['GET', org.path(`${p}/photos/${foto.id}/thumbnail`)],
+    ['POST', org.path(`${p}/photos/${foto.id}/void`), { reason: 'x' }],
+    ['POST', org.path(`${p}/image-decisions`), { use: 'teaching', decision: 'granted', scope: { kind: 'all' }, evidence: 'x' }],
+    ['POST', org.path(`${p}/photos/${foto.id}/copies`), { use: 'teaching' }],
+    ['GET', org.path(`${p}/photo-copies/${copia.id}/image`)],
+    ['POST', org.path(`${p}/encounters/${visita.id}/capture-links`)],
+  ]
+}
+/** Exigen el rol médico, pero no una relación con esa paciente, o la comprueban de otra forma. */
+const doctorOperations = (org: TestOrganization): [string, string, unknown?][] => [
+  ['POST', org.path(`/patients/${paciente.id}/access-grants`), { reason: 'x' }],
+  ['GET', org.path('/open-encounters')],
+  ['GET', org.path('/procedure-templates')],
+  ['POST', org.path('/procedure-templates'), { name: 'Intrusa', zones: [], products: [] }],
+  ['PUT', org.path(`/procedure-templates/${X}`), { version: 1, name: 'x', zones: [], products: [] }],
+  ['DELETE', org.path(`/procedure-templates/${X}`)],
+  ['GET', org.path(`/capture-links/${vinculo.id}`)],
+  ['POST', org.path(`/capture-links/${vinculo.id}/confirm`)],
+  ['POST', org.path(`/capture-links/${vinculo.id}/uploads`)],
+  ['POST', org.path(`/capture-links/${vinculo.id}/photos`), {
+    patientId: paciente.id, encounterId: visita.id, zone: 'lips', view: 'front', uploadId: X,
+  }],
+]
+const allOperations = (org: TestOrganization) => [...operations(org), ...clinicalOperations(org), ...doctorOperations(org)]
 const attempt = (token: string | undefined, [method, path, body]: [string, string, unknown?]) =>
   call(method, path, { token, body, key: method === 'POST' ? newKey() : undefined })
 
@@ -71,11 +140,11 @@ describe('acceso denegado', () => {
   it('la lista de operaciones probadas está completa', () => {
     const prefix = '/api/v1/organizations/:orgId'
     const registered = new Set(app.routes.filter((r) => r.path.startsWith(prefix) && r.method !== 'ALL').map((r) => `${r.method} ${r.path.slice(prefix.length)}`))
-    expect(registered.size).toBe(operations(corvera).length)
+    expect(registered.size).toBe(allOperations(corvera).length)
   })
 
   it('sin ingreso, o con uno inventado, ninguna operación responde', async () => {
-    for (const operation of operations(corvera)) {
+    for (const operation of allOperations(corvera)) {
       for (const token of [undefined, 'inventado']) {
         expect([operation[1], (await attempt(token, operation)).status]).toEqual([operation[1], 401])
       }
@@ -87,7 +156,7 @@ describe('acceso denegado', () => {
     const malformed = { ...corvera, path: (rest: string) => `/organizations/corvera${rest}` }
     const denied = { code: 'permission_denied', message: 'No tenés permiso para ver o hacer esto' }
     for (const [who, org] of [[ajena, corvera], [plataforma, corvera], [titular, aurora], [titular, missing], [titular, malformed]] as const) {
-      for (const operation of operations(org)) {
+      for (const operation of allOperations(org)) {
         const reply = await attempt(who.token, operation)
         expect([operation[0], operation[1], reply.status, reply.body]).toEqual([operation[0], operation[1], 403, denied])
       }
@@ -97,9 +166,72 @@ describe('acceso denegado', () => {
     expect(rows).toHaveLength(0)
   })
 
+  it('recepción, la titular sin rol médico y la plataforma no llegan a la historia, los originales ni las miniaturas', async () => {
+    const before = await clinicalRows()
+    for (const who of [recepcion, administradora, plataforma]) {
+      for (const operation of [...clinicalOperations(corvera), ...doctorOperations(corvera)]) {
+        const reply = await attempt(who.token, operation)
+        expect([operation[0], operation[1], reply.status, reply.body]).toEqual([
+          operation[0], operation[1], 403, { code: 'permission_denied', message: 'No tenés permiso para ver o hacer esto' },
+        ])
+      }
+    }
+    expect(await clinicalRows()).toEqual(before)
+  })
+
+  it('otra médica del mismo consultorio, sin relación con la paciente, tampoco', async () => {
+    const before = await clinicalRows()
+    for (const operation of clinicalOperations(corvera)) {
+      const reply = await attempt(colega.token, operation)
+      expect([operation[0], operation[1], reply.status, reply.body.details]).toEqual([operation[0], operation[1], 403, { reason: 'no_care_relationship' }])
+    }
+    // Una vinculación ajena responde como si no existiera.
+    for (const operation of doctorOperations(corvera).filter(([, path]) => path.includes('/capture-links/'))) {
+      expect((await attempt(colega.token, operation)).status).toBe(404)
+    }
+    expect(await clinicalRows()).toEqual(before)
+  })
+
+  it('con la misma dirección, quien tiene permiso sí entra', async () => {
+    for (const [method, path] of clinicalOperations(corvera).filter(([m]) => m === 'GET')) {
+      expect([path, (await attempt(titular.token, [method, path])).status]).toEqual([path, 200])
+    }
+  })
+
+  it('con el módulo apagado no se entra ni con el rol médico', async () => {
+    const set = (on: boolean) =>
+      admin.query("UPDATE organization_modules SET org_enabled = $2 WHERE organization_id = $1 AND module_key = 'clinical'", [corvera.id, on])
+    await set(false)
+    try {
+      for (const operation of [...clinicalOperations(corvera), ...doctorOperations(corvera)]) {
+        expect([operation[1], (await attempt(titular.token, operation)).status]).toEqual([operation[1], 403])
+      }
+    } finally {
+      await set(true)
+    }
+  })
+
+  it('la base tampoco entrega historia ni fotos a esas cuentas, aunque la API se equivoque', async () => {
+    const client = await admin.connect()
+    try {
+      for (const [who, org, seen] of [[titular, corvera, 1], [recepcion, corvera, 0], [administradora, corvera, 0], [colega, corvera, 0], [plataforma, corvera, 0], [ajena, aurora, 0]] as const) {
+        await client.query('BEGIN; SET LOCAL ROLE app_api')
+        await client.query("SELECT set_config('app.user_id', $1, true), set_config('app.organization_id', $2, true)", [who.userId, org.id])
+        for (const table of ['encounters', 'encounter_versions', 'photos', 'photo_copies', 'image_use_decisions', 'follow_up_reasons']) {
+          const { rows } = await client.query(`SELECT count(*)::int AS n FROM clinical.${table} WHERE patient_id = $1`, [paciente.id])
+          expect([who.email, table, rows[0].n > 0]).toEqual([who.email, table, seen === 1])
+        }
+        await client.query('ROLLBACK')
+      }
+    } finally {
+      await client.query('ROLLBACK')
+      client.release()
+    }
+  })
+
   it('integrar el equipo sin ningún rol no da acceso', async () => {
     const sinRol = await corvera.member('sin_rol', [])
-    for (const operation of operations(corvera)) expect((await attempt(sinRol.token, operation)).status).toBe(403)
+    for (const operation of allOperations(corvera)) expect((await attempt(sinRol.token, operation)).status).toBe(403)
   })
 
   it('suspender la membresía, la cuenta o la institución corta en el pedido siguiente', async () => {

@@ -50,16 +50,82 @@ test('la médica agenda con seña desde el iPhone y recepción lo ve en la MacBo
   await expect(card).toHaveCount(0)
 })
 
-test('lo que todavía no tiene API no aparece', async ({ browser }) => {
-  const page = await open(browser, macbook, 'patricia@corvera.test')
-  await expect(nav(page).getByRole('link', { name: 'Pendientes' })).toHaveCount(0)
+/** La ficha de la paciente de ejemplo. Su identificador depende de la base. */
+async function openStory(page: Page) {
   await nav(page).getByRole('link', { name: 'Pacientes' }).click()
   await page.getByLabel('Buscar pacientes').fill('5012 3456')
   await page.getByRole('link', { name: /María Fernández/ }).click()
-  await expect(page.getByRole('heading', { name: 'Datos administrativos' })).toBeVisible()
-  await nav(page).getByRole('link', { name: 'Más' }).click()
-  await expect(page.getByText('Probar con otro rol')).toHaveCount(0)
+}
+
+test('la médica registra la consulta y fotografía desde el celular; recepción no ve nada de eso', async ({ browser }) => {
+  const desk = await open(browser, macbook, 'patricia@corvera.test')
+  await openStory(desk)
+  // La ficha trae lo que se cargó de ejemplo. Ninguna pantalla habla de la demo.
+  await expect(desk.getByText('Ácido hialurónico (ejemplo), 1 ml').first()).toBeVisible()
+  await desk.getByRole('button', { name: 'Registrar consulta' }).click()
+  const reason = `Consulta ${Date.now().toString().slice(-6)}`
+  await desk.getByLabel('Motivo').fill(reason)
+  await expect(desk.getByText(/^Borrador de .*, guardado/)).toBeVisible({ timeout: 15_000 })
+
+  // El código se lee con el celular, que ingresa con la misma cuenta y vuelve a esa visita.
+  await desk.getByRole('link', { name: 'Agregar fotos' }).click()
+  await desk.getByRole('region', { name: new RegExp(reason) }).getByRole('button', { name: 'Tomar fotos' }).click()
+  await sheet(desk).getByRole('button', { name: 'Vincular el celular' }).click()
+  await expect(sheet(desk).getByRole('img', { name: 'Código para abrir la cámara en el celular' })).toBeVisible()
+  const capture = await sheet(desk).getByRole('link', { name: 'Abrir en este equipo' }).getAttribute('href')
+  const phone = await (await browser.newContext(iphone)).newPage()
+  await phone.goto(capture!)
+  await signIn(phone, 'patricia@corvera.test')
+  await phone.getByRole('button', { name: 'Sí, es María Fernández' }).click()
+  await expect(phone.getByText(/simulada|demo/i)).toHaveCount(0)
+  await phone.getByLabel('Zona').selectOption('lips')
+  await phone.locator('input[type=file]').setInputFiles({ name: 'toma.jpg', mimeType: 'image/jpeg', buffer: await drawing(phone) })
+  await expect(phone.getByRole('img', { name: 'Toma sin guardar: Labios, de frente' })).toBeVisible()
+  await phone.getByRole('button', { name: 'Guardar' }).click()
+  await expect(phone.getByText('Guardada en la visita: Labios, de frente')).toBeVisible()
+  await expect(sheet(desk).getByText('Llegó 1 foto')).toBeVisible()
+  await sheet(desk).getByRole('button', { name: 'Listo' }).click()
+
+  await desk.goBack()
+  await desk.getByRole('button', { name: 'Cerrar consulta' }).click()
+  await sheet(desk).getByLabel('Atención a demanda').check()
+  await sheet(desk).getByRole('button', { name: 'Cerrar a demanda' }).click()
+  await expect(desk.getByText('Consulta cerrada')).toBeVisible()
+
+  const gallery = `${new URL(desk.url()).pathname}/fotos`
+  await desk.goto(gallery)
+  await desk.getByRole('region', { name: new RegExp(reason) }).getByRole('link', { name: /Labios/ }).click()
+  const original = desk.getByRole('img', { name: 'Labios, de frente' }).first()
+  await expect(original).toBeVisible()
+  expect(await original.evaluate((img: HTMLImageElement) => [img.complete, img.naturalWidth > 0])).toEqual([true, true])
+  await desk.getByRole('group', { name: 'Docencia o cursos' }).getByRole('button', { name: 'Preparar copia' }).click()
+  const download = desk.waitForEvent('download')
+  await sheet(desk).getByRole('link', { name: 'Descargar copia' }).click()
+  expect((await download).suggestedFilename()).toMatch(/^copia-\w+\.jpg$/)
+
+  // Recepción: pendientes delegados, sin historia ni fotos, aunque tenga la dirección.
+  const front = await open(browser, macbook, 'sofia@corvera.test')
+  await openStory(front)
+  await expect(front.getByRole('heading', { name: 'Datos administrativos' })).toBeVisible()
+  await expect(front.getByText('Ácido hialurónico')).toHaveCount(0)
+  await front.goto(gallery)
+  await expect(front.getByRole('img')).toHaveCount(0)
+  await nav(front).getByRole('link', { name: 'Pendientes' }).click()
+  await expect(front.getByRole('heading', { name: 'Se cayó el turno' })).toBeVisible()
+  await expect(front.getByRole('main')).not.toContainText(/toxina|labios|láser|armonización|bioestimulador/i)
 })
+
+/** Un color plano: las pruebas nunca usan la foto de una persona. */
+const drawing = async (page: Page) =>
+  Buffer.from(await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 900
+    canvas.height = 1200
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#c9a18b'
+    ctx.fillRect(0, 0, 900, 1200)
+    return canvas.toDataURL('image/jpeg').split(',')[1]!
+  }), 'base64')
 
 test('contraseña incorrecta, ingreso vencido que se renueva solo y salida', async ({ browser }) => {
   const page = await (await browser.newContext(macbook)).newPage()

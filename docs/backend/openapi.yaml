@@ -1324,22 +1324,23 @@ paths:
         - Fotografías
       operationId: getPhotoOriginal
       summary: Original
-      description: "Permiso: clinical_photos.read. Exige relación asistencial. Viaja con la sesión. No hay una
-        dirección pública."
+      description: "Permiso: clinical_photos.read. Exige relación asistencial. Devuelve una dirección que
+        vence en un minuto, no la imagen. Queda registrado quién la pidió."
       responses:
         "200":
           description: Correcto
           content:
-            image/*:
+            application/json:
               schema:
-                type: string
-                format: binary
+                $ref: "#/components/schemas/SignedUrl"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/ClinicalForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/StorageUnavailable"
   /organizations/{orgId}/patients/{patientId}/photos/{photoId}/thumbnail:
     parameters:
       - $ref: "#/components/parameters/orgId"
@@ -1350,22 +1351,23 @@ paths:
         - Fotografías
       operationId: getPhotoMiniatura
       summary: Miniatura
-      description: "Permiso: clinical_photos.read. Exige relación asistencial. Viaja con la sesión. No hay una
-        dirección pública."
+      description: "Permiso: clinical_photos.read. Exige relación asistencial. Devuelve una dirección que
+        vence en un minuto, no la imagen."
       responses:
         "200":
           description: Correcto
           content:
-            image/*:
+            application/json:
               schema:
-                type: string
-                format: binary
+                $ref: "#/components/schemas/SignedUrl"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/ClinicalForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/StorageUnavailable"
   /organizations/{orgId}/patients/{patientId}/photos/{photoId}/void:
     parameters:
       - $ref: "#/components/parameters/orgId"
@@ -1440,7 +1442,7 @@ paths:
       operationId: copyPhoto
       summary: Sacar una copia para un uso
       description: "Permiso: clinical_photos.read. Única salida fuera de la historia. Comprueba la autorización en
-        cada intento."
+        cada intento. La copia no lleva lugar, fecha ni datos del teléfono."
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -1464,6 +1466,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/Invalid"
+        "503":
+          $ref: "#/components/responses/StorageUnavailable"
   /organizations/{orgId}/patients/{patientId}/photo-copies/{copyId}/image:
     parameters:
       - $ref: "#/components/parameters/orgId"
@@ -1474,21 +1478,23 @@ paths:
         - Fotografías
       operationId: getCopyImage
       summary: Imagen de una copia
-      description: "Permiso: clinical_photos.read. Vuelve a comprobar la autorización."
+      description: "Permiso: clinical_photos.read. Vuelve a comprobar la autorización. Devuelve una
+        dirección que vence en un minuto."
       responses:
         "200":
           description: Correcto
           content:
-            image/*:
+            application/json:
               schema:
-                type: string
-                format: binary
+                $ref: "#/components/schemas/SignedUrl"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/CopyForbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/StorageUnavailable"
   /organizations/{orgId}/patients/{patientId}/encounters/{encounterId}/capture-links:
     parameters:
       - $ref: "#/components/parameters/orgId"
@@ -1566,6 +1572,35 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/CaptureInvalid"
+  /organizations/{orgId}/capture-links/{linkId}/uploads:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/linkId"
+    post:
+      tags:
+        - Fotografías
+      operationId: createPhotoUpload
+      summary: Pedir dónde subir una foto
+      description: "Permiso: clinical_photos.write. Exige relación asistencial y una vinculación vigente y
+        confirmada. El celular sube el archivo con PUT a esa dirección, que vence en cinco minutos. Hasta
+        guardarla, la foto no aparece en ningún lado."
+      responses:
+        "201":
+          description: Dirección lista
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhotoUpload"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/CaptureInvalid"
+        "503":
+          $ref: "#/components/responses/StorageUnavailable"
   /organizations/{orgId}/capture-links/{linkId}/photos:
     parameters:
       - $ref: "#/components/parameters/orgId"
@@ -1574,14 +1609,15 @@ paths:
       tags:
         - Fotografías
       operationId: uploadPhoto
-      summary: Enviar una foto
-      description: "Permiso: clinical_photos.write. Exige relación asistencial."
+      summary: Guardar una foto ya subida
+      description: "Permiso: clinical_photos.write. Exige relación asistencial. Comprueba que el archivo sea una foto, guarda el
+        original sin cambios y arma la miniatura."
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
-          multipart/form-data:
+          application/json:
             schema:
               $ref: "#/components/schemas/CaptureInput"
       responses:
@@ -1599,6 +1635,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/CaptureInvalid"
+        "503":
+          $ref: "#/components/responses/StorageUnavailable"
 components:
   securitySchemes:
     session:
@@ -1705,6 +1743,12 @@ components:
             $ref: "#/components/schemas/Problem"
     Forbidden:
       description: "Sin permiso, u organización ajena o inexistente: no se distinguen (permission_denied)"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    StorageUnavailable:
+      description: El almacenamiento de fotos no está configurado o no responde (provider_unavailable)
       content:
         application/json:
           schema:
@@ -2115,6 +2159,33 @@ components:
       required:
         - reason
       type: object
+    SignedUrl:
+      description: Dirección de una imagen privada. Quien la tenga puede abrirla hasta que vence.
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        expiresAt:
+          $ref: "#/components/schemas/Instant"
+      required:
+        - url
+        - expiresAt
+    PhotoUpload:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+        expiresAt:
+          $ref: "#/components/schemas/Instant"
+      required:
+        - id
+        - url
+        - expiresAt
     CaptureLink:
       description: Vinculación temporal entre la visita abierta en la MacBook y el celular.
       properties:
@@ -2282,6 +2353,9 @@ components:
     DecisionScope:
       anyOf:
         - properties:
+            includesFuture:
+              description: Si alcanza también a las fotos tomadas después de decidir. Lo pone la API.
+              type: boolean
             kind:
               const: all
               type: string
@@ -4714,16 +4788,16 @@ components:
             - oblique_right
             - profile_left
             - profile_right
-        file:
+        uploadId:
           type: string
-          format: binary
-          description: "Imagen original. La demo envía JSON con «variant» en su lugar: nunca recibe fotos."
+          format: uuid
+          description: "Lo que devolvió «uploads». La demo envía «variant» en su lugar: nunca recibe fotos."
       required:
         - patientId
         - encounterId
         - zone
         - view
-        - file
+        - uploadId
     VoidInput:
       type: object
       properties:
