@@ -1,0 +1,42 @@
+html {
+  /* Evita que el rebote de Safari muestre otro color. */
+  background: var(--gc-background, #f8f7f4);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  color: var(--gc-text);
+  overscroll-behavior-y: none;
+}
+
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+:focus-visible {
+  outline: 2px solid var(--mantine-color-brand-6);
+  outline-offset: 2px;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Campos bloqueados mientras se guarda: lo escrito tiene que poder leerse. */
+fieldset:disabled :is(input, textarea, select) {
+  color: inherit;
+  -webkit-text-fill-color: currentColor;
+  opacity: 0.75;
+}

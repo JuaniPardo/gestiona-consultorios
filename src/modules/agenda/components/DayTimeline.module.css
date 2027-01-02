@@ -1,0 +1,126 @@
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: start;
+}
+
+.time {
+  padding-top: 12px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--gc-text-muted);
+}
+
+.row[data-past] .card {
+  background: transparent;
+}
+
+.card {
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--gc-surface);
+  border: 1px solid var(--gc-divider);
+  border-radius: 10px;
+}
+
+.card:hover {
+  border-color: var(--mantine-color-brand-3);
+}
+
+.card[data-current] {
+  border: 2px solid var(--mantine-color-brand-6);
+}
+
+.card strong {
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  font-size: 14px;
+  color: var(--gc-text-muted);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 2px;
+}
+
+.tags em {
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--gc-text-muted);
+}
+
+.tags em[data-tone='brand'] {
+  color: var(--mantine-color-brand-6);
+}
+
+.tags em[data-tone='success'] {
+  color: var(--mantine-color-success-6);
+}
+
+.tags em[data-tone='warning'] {
+  color: var(--mantine-color-warning-6);
+}
+
+.tags em[data-tone='danger'] {
+  color: var(--mantine-color-danger-6);
+}
+
+.event {
+  min-height: 44px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  background: var(--gc-soft-light);
+  font-size: 15px;
+}
+
+.event small {
+  font-size: 13px;
+  color: var(--gc-text-muted);
+}
+
+.free {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px dashed color-mix(in srgb, var(--gc-text) 28%, var(--gc-background));
+  border-radius: 10px;
+  color: var(--gc-text-muted);
+  font-size: 15px;
+}
+
+button.free:hover {
+  background: var(--gc-surface);
+}
+
+.book {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--mantine-color-brand-6);
+}

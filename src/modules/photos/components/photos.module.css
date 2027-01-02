@@ -1,0 +1,172 @@
+.grid {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 12px;
+  list-style: none;
+}
+
+.tile {
+  display: block;
+  width: 100%;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.tile span {
+  display: block;
+  margin-top: 4px;
+}
+
+.tile strong {
+  display: block;
+}
+
+.frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--gc-divider);
+}
+
+.frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.missing {
+  height: 100%;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.picked {
+  outline: 3px solid var(--mantine-color-brand-6);
+  outline-offset: 2px;
+}
+
+.visit {
+  padding-top: 16px;
+  border-top: 1px solid var(--gc-divider);
+}
+
+.visitHeader {
+  margin-bottom: 12px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.visitHeader h2 {
+  margin: 0;
+  font-family: var(--mantine-font-family);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.visitHeader button {
+  flex: none;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  max-width: 960px;
+}
+
+.pair figure,
+.single figure {
+  margin: 0;
+}
+
+.pair figcaption {
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.single {
+  display: grid;
+  gap: 24px;
+}
+
+.single .frame {
+  max-width: 560px;
+}
+
+.use {
+  padding: 12px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--gc-divider);
+}
+
+.use button {
+  flex: none;
+}
+
+.state {
+  font-weight: 600;
+}
+
+.capture {
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.viewfinder {
+  position: relative;
+  width: min(100%, 30dvh);
+  margin: 0 auto;
+}
+
+/* Guía de encuadre: dos líneas finas, sin tapar la imagen. */
+.viewfinder[data-live]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background:
+    linear-gradient(#fff9, #fff9) center / 1px 100% no-repeat,
+    linear-gradient(#fff9, #fff9) center 42% / 100% 1px no-repeat;
+  pointer-events: none;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 62em) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+    gap: 16px;
+  }
+
+  .single {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 1fr);
+    align-items: start;
+  }
+}

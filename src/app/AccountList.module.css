@@ -1,0 +1,49 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--gc-surface);
+  border: 1px solid var(--gc-divider);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.list li + li {
+  border-top: 1px solid var(--gc-divider);
+}
+
+.account {
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.account:hover {
+  background: var(--gc-soft-light);
+}
+
+.account:focus-visible {
+  outline-offset: -2px;
+}
+
+.account strong {
+  display: block;
+  font-weight: 600;
+}
+
+.account small {
+  font-size: 14px;
+  color: var(--gc-text-muted);
+}
+
+.account em {
+  flex: none;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--mantine-color-brand-6);
+}
