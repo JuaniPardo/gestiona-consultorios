@@ -65,8 +65,9 @@ registro. Esta política debe confirmarla la médica titular antes de sumar otra
 | El titular se asigna `DOCTOR` | La base lo rechaza: nadie cambia sus propios roles |
 | Alguien acepta una invitación que emitió | Rechazado; además el correo debe coincidir |
 | El super admin consulta pacientes | Su usuario de base no tiene permiso sobre esas tablas |
-| Recepción abre una foto por enlace directo | La API verifica rol y relación en cada pedido; no hay enlaces públicos |
+| Recepción abre una foto por enlace directo | La API verifica rol y relación antes de entregar una dirección, que vence en un minuto |
 | Alguien pide un recurso de otra institución | Responde igual que si no existiera |
+| Alguien cambia la dirección firmada para ver otra foto | El almacenamiento la rechaza: la firma vale para un solo archivo |
 | Se saca una copia de foto sin autorización vigente | La API y la base lo rechazan |
 
 **Riesgo que queda.** Un titular podría invitarse como médico con otro correo. La base no puede detectarlo. Se

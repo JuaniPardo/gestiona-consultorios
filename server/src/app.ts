@@ -8,7 +8,11 @@ import { HttpProblem, PROBLEM_STATUS } from '@/core/http/problem'
 import { DOUBLE_BOOKING, pgCode } from './db'
 import type { Deps, Env } from './http'
 import { agendaRoutes } from './routes/agenda'
+import { clinicalRoutes } from './routes/clinical'
+import { encounterRoutes } from './routes/encounters'
+import { followUpRoutes } from './routes/followUps'
 import { patientRoutes } from './routes/patients'
+import { photoRoutes } from './routes/photos'
 import { reconciliationRoutes } from './routes/reconciliation'
 import { sessionRoutes } from './routes/session'
 
@@ -32,7 +36,7 @@ export function createApp(deps: Deps) {
     }
   })
   app.use('/api/*', bodyLimit({
-    maxSize: 64 * 1024,
+    maxSize: 256 * 1024,
     onError: (c) => c.json({ code: 'validation', message: 'El pedido es demasiado grande' }, 422),
   }))
 
@@ -41,9 +45,10 @@ export function createApp(deps: Deps) {
     return c.json({ status: 'ok' })
   })
   app.route('/api/v1', sessionRoutes(deps))
-  for (const routes of [agendaRoutes(deps), patientRoutes(deps), reconciliationRoutes(deps)]) {
-    app.route('/api/v1/organizations/:orgId', routes)
-  }
+  const modules = [
+    agendaRoutes, patientRoutes, reconciliationRoutes, clinicalRoutes, encounterRoutes, followUpRoutes, photoRoutes,
+  ]
+  for (const routes of modules) app.route('/api/v1/organizations/:orgId', routes(deps))
   app.all('/api/*', (c) => c.json({ code: 'not_found', message: 'Esta función todavía no está disponible' }, 404))
 
   if (deps.config.STATIC_DIR) {

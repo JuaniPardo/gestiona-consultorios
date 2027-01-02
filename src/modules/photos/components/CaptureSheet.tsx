@@ -3,9 +3,11 @@ import { useMediaQuery } from '@mantine/hooks'
 import { ExternalLink, Smartphone } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { renderSVG } from 'uqr'
 import { useOrganization } from '@/core/auth/SessionProvider'
 import { isApiError } from '@/core/http/client'
 import { newId } from '@/core/ids'
+import { IS_DEMO } from '@/core/mode'
 import { localTimeOf } from '@/core/time'
 import { Facts } from '@/modules/clinical/components/Facts'
 import { formatElapsed, formatHistoryInstant } from '@/modules/clinical/domain/labels'
@@ -15,6 +17,7 @@ import { Sheet, SheetFooter } from '@/shared/Sheet'
 import { photoLabel, visitTitle } from '../domain/labels'
 import { useCreateCaptureLink, usePhotoRecord } from '../service'
 import type { CaptureLink, PhotoRecord, PhotoVisit } from '../types'
+import classes from './photos.module.css'
 
 interface CaptureSheetProps {
   patientId: string
@@ -68,8 +71,16 @@ function CaptureLinkPanel({ patientId, visit, record, onClose }: CaptureSheetPro
       {link ? (
         <div ref={status} tabIndex={-1} style={{ outline: 'none' }}>
           <Alert color="info" icon={<Smartphone aria-hidden />} title={`Vinculación lista hasta las ${localTimeOf(link.expiresAt, tz)}`}>
-            En la demo, el celular se simula en otra pestaña de este mismo equipo. Abrila, tomá las fotos y volvé acá para ver cómo llegan.
+            {IS_DEMO
+              ? 'En la demo, el celular se simula en otra pestaña de este mismo equipo. Abrila, tomá las fotos y volvé acá para ver cómo llegan.'
+              : 'Apuntá la cámara de tu celular a este código. Si te pide ingresar, usá tu misma cuenta: el código solo no alcanza para ver nada.'}
           </Alert>
+          {!IS_DEMO && (
+            <img
+              className={classes.qr} alt="Código para abrir la cámara en el celular"
+              src={`data:image/svg+xml,${encodeURIComponent(renderSVG(window.location.origin + pathOf(link.id), { border: 2 }))}`}
+            />
+          )}
           <Text mt="md" role="status" fw={600}>
             {received.length === 0 ? 'Esperando fotos…' : received.length === 1 ? 'Llegó 1 foto' : `Llegaron ${received.length} fotos`}
           </Text>
@@ -89,7 +100,7 @@ function CaptureLinkPanel({ patientId, visit, record, onClose }: CaptureSheetPro
         {link ? (
           <>
             <Button component={Link} to={pathOf(link.id)} target="_blank" size="lg" rightSection={<ExternalLink size={18} aria-hidden />}>
-              Abrir pantalla del celular
+              {IS_DEMO ? 'Abrir pantalla del celular' : 'Abrir en este equipo'}
             </Button>
             <Button variant="subtle" onClick={onClose}>
               Listo

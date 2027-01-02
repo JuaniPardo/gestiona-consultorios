@@ -4,8 +4,8 @@ import { comparableSets } from './compare'
 import { permissionFor, summarizeUse } from './consent'
 
 const TODAY = '2027-01-06'
-const photo = { id: 'f1', encounterId: 'v1' }
-const other = { id: 'f2', encounterId: 'v2' }
+const photo = { id: 'f1', encounterId: 'v1', takenAt: '2026-12-01T00:00:00Z' }
+const other = { id: 'f2', encounterId: 'v2', takenAt: '2027-01-05T00:00:00Z' }
 let sequence = 0
 const decide = (extra: Partial<ImageDecision>): ImageDecision => ({
   id: `d${++sequence}`, organizationId: 'o', patientId: 'p', sequence, use: 'teaching', decision: 'granted',
@@ -28,6 +28,13 @@ describe('permiso por finalidad', () => {
       expect(teaching(decisions, other)).toBe('unrecorded')
       expect(summarizeUse(decisions, [photo, other], 'teaching', TODAY)).toEqual({ state: 'partial', granted: 1, total: 2 })
     }
+  })
+
+  it('«todas» alcanza a las próximas, salvo que se haya registrado sin ellas', () => {
+    expect(teaching([decide({})], other)).toBe('granted')
+    const upToNow = [decide({ scope: { kind: 'all', includesFuture: false } })]
+    expect(teaching(upToNow)).toBe('granted')
+    expect(teaching(upToNow, other)).toBe('unrecorded')
   })
 
   it('una revocación general anula los permisos puntuales previos, y uno posterior vuelve a habilitar', () => {

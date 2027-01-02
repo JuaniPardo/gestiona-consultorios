@@ -4,6 +4,7 @@ import { localIdentity } from './auth/local'
 import { supabaseIdentity } from './auth/supabase'
 import { readConfig } from './config'
 import { createPool } from './db'
+import { createStorage } from './storage'
 
 const config = readConfig(process.env)
 const pool = createPool(config.DATABASE_URL, config.DB_POOL_SIZE)
@@ -12,7 +13,7 @@ const identity =
     ? supabaseIdentity({ url: config.AUTH_URL!, apiKey: config.AUTH_API_KEY! })
     : localIdentity(config.AUTH_LOCAL_PASSWORD!)
 
-const server = serve({ fetch: createApp({ pool, identity, config }).fetch, port: config.PORT }, ({ port }) => {
+const server = serve({ fetch: createApp({ pool, identity, config, storage: createStorage(config) }).fetch, port: config.PORT }, ({ port }) => {
   console.log(`API lista en http://localhost:${port}`)
 })
 

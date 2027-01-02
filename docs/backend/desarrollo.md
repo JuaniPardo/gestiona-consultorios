@@ -13,11 +13,17 @@ API_DB_PASSWORD=elegir-una
 DATABASE_URL=postgres://app_gateway:elegir-una@localhost:5432/postgres
 AUTH_LOCAL_PASSWORD=elegir-otra
 STATIC_DIR=dist-app
+# Fotos, contra el emulador local. Estos valores son públicos y solo sirven ahí.
+STORAGE_ENDPOINT=http://localhost:9000/cdn-cgi/local/r2/s3
+STORAGE_BUCKET=fotos-local
+STORAGE_ACCESS_KEY_ID=solo-local
+STORAGE_SECRET_ACCESS_KEY=solo-local
 ```
 
 ```bash
 docker run -d --name corvera-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
 npm install && npm run build:app && npm run build:api
+npm run storage:local  # en otra terminal: el emulador de R2 de Cloudflare, sin cuenta
 set -a; . ./.env; set +a
 npm run db:migrate && npm run db:seed
 npm run start:api      # http://localhost:8787
@@ -28,8 +34,8 @@ Cuentas de ejemplo, todas con la contraseña `AUTH_LOCAL_PASSWORD`: `patricia@co
 
 | Comando | Qué prueba |
 |---|---|
-| `npm run test:api` | Accesos denegados entre roles e instituciones, doble reserva simultánea, seña, reintentos e ingreso. Compara cada respuesta con `openapi.yaml`. Usa `TEST_DATABASE_URL` y crea su propia base |
-| `npm run test:e2e:api` | Dos personas en dos equipos con los mismos datos |
+| `npm run test:api` | Accesos denegados entre roles e instituciones, también a historia, originales y miniaturas, direcciones vencidas, doble reserva simultánea, seña, reintentos e ingreso. Compara cada respuesta con `openapi.yaml`. Usa `TEST_DATABASE_URL`, crea su propia base y necesita `storage:local` en marcha |
+| `npm run test:e2e:api` | Dos personas en dos equipos con los mismos datos, y una consulta con fotos desde el celular. Con la base recién cargada |
 | `bash docs/backend/sql/probar.sh` | Las reglas de la base, también las de entregas futuras |
 
 ## Configuración
@@ -43,6 +49,7 @@ Cuentas de ejemplo, todas con la contraseña `AUTH_LOCAL_PASSWORD`: `patricia@co
 | `AUTH_PROVIDER` | `local` (solo desarrollo; no arranca en producción) o `supabase` |
 | `AUTH_URL`, `AUTH_API_KEY` | Dirección de Supabase Auth, terminada en `/auth/v1`, y clave publicable |
 | `AUTH_SECRET_KEY`, `SEED_PASSWORD` | Solo para `db:seed` con Supabase. Nunca en el servidor |
+| `STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` | Fotos. Van las cuatro o ninguna: sin ellas, todo funciona menos las imágenes |
 | `CLIENT_IP_HEADER` | Encabezado con la dirección de quien se conecta, por ejemplo `x-forwarded-for`. Sin esto, detrás de un intermediario el límite de intentos sería común a todos |
 | `PORT` | Puerto. 8787 si no se indica |
 
@@ -59,6 +66,30 @@ Cuentas de ejemplo, todas con la contraseña `AUTH_LOCAL_PASSWORD`: `patricia@co
 - **Registros.** Ruta sin valores, estado y duración. Sin nombres, identificadores ni búsquedas.
 - **Migraciones.** Un archivo aplicado no se edita: el siguiente cambio va en uno nuevo. Funcionan sin superusuario.
 
+## Historia, pendientes y fotos
+
+- **Encenderlos.** Cada institución necesita los módulos `clinical` y `follow_ups`. Todavía no hay pantalla: se cargan en
+  `organization_modules` con `platform_allowed` y `org_enabled`. Los datos de ejemplo ya los traen.
+- **Acceso.** `asTreatingDoctor` comprueba rol, institución y relación asistencial. La base repite el control: si la API se
+  equivoca, no devuelve filas.
+- **Subir una foto.** El celular pide permiso, sube directo a `incoming/` y avisa. La API baja el archivo, comprueba que sea JPG, PNG
+  o WebP de hasta 20 MB, guarda el original tal cual en `<institución>/<paciente>/<foto>/` y arma la miniatura. El navegador
+  nunca puede escribir en esa carpeta.
+- **Ver una foto.** La API firma una dirección de 60 segundos después de comprobar permisos. Revocar un acceso corta la
+  siguiente; la ya entregada sirve hasta que vence.
+
+### Al crear el depósito en R2
+
+Nada de esto está hecho. Cuando haya cuenta:
+
+- Depósito **sin acceso público** ni dominio propio: las direcciones firmadas solo existen en la dirección S3.
+- Clave limitada a ese depósito, con lectura y escritura de objetos, guardada en el gestor de secretos.
+- Permiso de origen cruzado (CORS) solo para la dirección de la app: métodos `GET` y `PUT`, encabezado `content-type`.
+- Regla que borre `incoming/` al cumplir un día: ahí quedan los envíos ya guardados y los abandonados.
+- Copia de respaldo aparte: R2 no está en las copias de la base.
+
+Repetir ahí las pruebas: el emulador de Cloudflare es experimental y no reemplaza al servicio real.
+
 ## Contenedor
 
 `Dockerfile` arma una imagen estándar que escucha en `PORT`, no escribe en disco y termina los pedidos en curso al
@@ -70,8 +101,28 @@ apagarse. En un servicio que crea y apaga instancias, como Cloud Run:
 - **Tareas de fondo.** Hoy no hay. La futura sincronización con Google no debe depender de un proceso siempre encendido: necesita
   un disparador programado o una instancia con procesador asignado siempre.
 
+## Versión de prueba en la nube
+
+`scripts/publicar-prueba.sh` carga los datos ficticios en un proyecto de Supabase y publica la app en Cloud Run, para abrirla
+desde varios equipos. Se corre en Google Cloud Shell, con un proyecto de Google que tenga facturación:
+
+```bash
+git clone https://github.com/JuaniPardo/gestiona-consultorios.git && bash gestiona-consultorios/scripts/publicar-prueba.sh
+```
+
+- Pide las claves en la terminal sin mostrarlas. La conexión de la API queda en Secret Manager; la contraseña de la base y la
+  clave secreta de Supabase no se guardan.
+- La app corre con una cuenta de servicio que solo puede leer ese secreto, y con una sola instancia como máximo.
+- La conexión a la base comprueba el certificado de Supabase (`server/certs`). Es público y vence el 26 de abril de 2031.
+- Se puede repetir para publicar una versión nueva: aplica las migraciones que falten y no toca los datos. Si la base se cargó
+  antes de que existiera la historia, suma los ejemplos de historia y pendientes y enciende esos módulos.
+- Todavía no configura R2: sin las variables `STORAGE_*`, las fotos avisan que no están disponibles y el resto funciona.
+- La dirección es pública, con ingreso. **Solo datos ficticios.**
+
 ## Falta antes de usarla con datos reales
 
+- Validar con la médica titular alergias, consentimiento informado, lote y complicaciones. No están en la app.
+- Probar la cámara en un iPhone real contra R2.
 - Segundo factor para titulares y médicos, recuperar la contraseña y cierre por inactividad.
 - Pantallas para invitar y suspender al equipo, y para horarios y catálogo. Hoy se cargan en la base.
 - Limpieza de claves de reintento vencidas: se guardan, pero nada las borra.

@@ -1,16 +1,18 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { HttpProblem } from '@/core/http/problem'
+import { canIn } from '@/core/auth/permissions'
+import { HttpProblem, permissionDenied } from '@/core/http/problem'
 import { dayRange, isLocalDate, type Instant } from '@/core/time'
 import { findSlots } from '@/modules/agenda/domain/availability'
 import { applyChanges, changedFields } from '@/modules/agenda/domain/changes'
 import { appointmentInputSchema, appointmentPatchSchema } from '@/modules/agenda/schemas'
 import type { AgendaCalendar, AvailabilityResult, CalendarSource } from '@/modules/agenda/types'
 import {
-  assertAccepted, assertFree, assertService, availabilityContext, getAppointment, insertAppointment, listAppointments,
+  assertAccepted, assertFree, assertService, availabilityContext, bookAppointment, getAppointment, listAppointments,
   listProfessionals, listServices, lockAppointment, samePatientWarnings, saveAppointment,
 } from '../appointments'
 import { isUuid } from '../db'
+import { lockFollowUp, saveFollowUp } from '../followUps'
 import { createOnce, forOrganization, parseBody, type Ctx, type Deps, type Env } from '../http'
 import { getPatient } from '../patients'
 
@@ -68,14 +70,19 @@ export function agendaRoutes(deps: Deps) {
 
   routes.post('/appointments', org('appointments.write', async (access, c) => {
     const { acceptWarnings, followUpId, ...body } = await parseBody(c, appointmentInputSchema)
-    // Los pendientes llegan con la historia clínica. Callarlo dejaría uno sin resolver.
-    if (followUpId) throw new HttpProblem('validation', 'Ese seguimiento ya no está pendiente. Agendá el turno aparte.')
     const input = { ...body, start: instant(body.start), end: instant(body.end) }
     const id = await createOnce(access, c, async () => {
-      if (input.patientId) await getPatient(access, input.patientId)
-      await assertService(access, input.serviceId)
-      assertAccepted([...(await assertFree(access, input)), ...(await samePatientWarnings(access, input))], acceptWarnings)
-      return insertAppointment(access, input)
+      if (!followUpId) return bookAppointment(access, input, acceptWarnings)
+      // El turno y lo que resuelve se guardan juntos.
+      if (!canIn(access.organization, access.roles, 'follow_ups.coordinate')) throw permissionDenied()
+      const followUp = await lockFollowUp(access, followUpId)
+      if (followUp.patientId !== input.patientId) throw new HttpProblem('validation', 'Ese seguimiento es de otra paciente')
+      if (followUp.status !== 'open' && !followUp.interrupted) {
+        throw new HttpProblem('validation', 'Ese seguimiento ya no está pendiente. Agendá el turno aparte.')
+      }
+      const appointmentId = await bookAppointment(access, input, acceptWarnings)
+      await saveFollowUp(access, followUp.id, { status: 'scheduled', appointmentId })
+      return appointmentId
     })
     return getAppointment(access, id)
   }, 201))

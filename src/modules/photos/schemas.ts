@@ -28,19 +28,24 @@ export const decisionSchema = z
   })
 export type DecisionInput = z.input<typeof decisionSchema>
 
-/**
- * La demo nunca recibe una imagen: solo qué ilustración dibujar. Así no hay forma
- * de cargar la foto de una persona real. La API real recibirá el archivo.
- */
-export const captureSchema = z.object({
+const captureFields = {
   /** Lo que se corroboró en pantalla. Si no coincide con la vinculación, no se guarda. */
   patientId: id,
   encounterId: id,
   zone: z.enum(PHOTO_ZONES),
   view: z.enum(PHOTO_VIEWS),
-  variant: z.number().int().min(0).max(999),
-})
+}
+
+/**
+ * La demo nunca recibe una imagen: solo qué ilustración dibujar. Así no hay forma
+ * de cargar la foto de una persona real.
+ */
+export const captureSchema = z.object({ ...captureFields, variant: z.number().int().min(0).max(999) })
 export type CaptureInput = z.input<typeof captureSchema>
+
+/** API real: la imagen ya se subió al almacenamiento y acá se la identifica. */
+export const savePhotoSchema = z.object({ ...captureFields, uploadId: z.uuid() })
+export type SavePhotoInput = z.input<typeof savePhotoSchema>
 
 export const voidSchema = z.object({
   reason: z.string().trim().min(1, 'Escribí el motivo').max(200, 'Hasta 200 caracteres'),

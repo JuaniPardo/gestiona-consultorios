@@ -51,7 +51,7 @@ export const visitTitle = (visit: PhotoVisit): string => visit.procedures.join('
 export function describeScope(scope: DecisionScope, record: PhotoRecord, dateOf: (visit: PhotoVisit) => string): string {
   switch (scope.kind) {
     case 'all':
-      return 'Todas las fotos, también las próximas'
+      return scope.includesFuture === false ? 'Todas las fotos tomadas hasta ese día' : 'Todas las fotos, también las próximas'
     case 'encounter': {
       const visit = record.visits.find((v) => v.id === scope.encounterId)
       return visit ? `Las fotos de la visita del ${dateOf(visit)}` : 'Las fotos de una visita'

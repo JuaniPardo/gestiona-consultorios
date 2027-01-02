@@ -73,15 +73,15 @@ demo simula distinto está en `docs/backend/03-api.md`.
 ## Fotografías y autorizaciones
 
 - **Sin fotos reales.** La demo es pública: la API simulada recibe qué ilustración dibujar (`variant`), nunca un archivo.
-  No agregar un selector de archivos ni la cámara hasta tener el almacenamiento privado. La API real recibirá bytes.
-- **Acceso.** Originales y miniaturas exigen rol médico y relación asistencial en cada pedido. Viajan con la sesión
-  (`requestFile`) y se muestran con una dirección temporal de la pestaña; no hay una dirección pública para compartir.
+  Con la API real, `savePhoto` sube el archivo del celular. Todo lo que la distingue de la demo depende de `IS_DEMO`.
+- **Acceso.** Originales y miniaturas exigen rol médico y relación asistencial en cada pedido. La demo los
+  entrega con la sesión; la API real, con una dirección que vence en un minuto (`privateImage`). Se muestran desde la memoria de la pestaña.
 - **Usos.** Cada decisión agrega una fila. Para una foto vale la última que la alcanza (`permissionFor`), y solo
   «autorizado» y vigente habilita. Un rechazo o una revocación general anulan los permisos puntuales anteriores.
 - **Salidas.** Toda copia pasa por `POST …/photos/:id/copies`, que comprueba el permiso y deja constancia. Cualquier
   formato o edición futura debe salir por ahí.
 - **Captura.** La vinculación dura 10 minutos y es de una sola visita. El celular confirma paciente y visita; si caduca,
-  confirma de nuevo; si se abre otra visita, la anterior deja de recibir. En la demo el celular es otra pestaña.
+  confirma de nuevo; si se abre otra visita, la anterior deja de recibir. En la demo el celular es otra pestaña; en la real, se lee un código.
 - **Visitas.** `visitsOf`, en `mocks/handlers/photos.ts`, es el único lugar que las lee: cerradas ya corregidas y abiertas. Con fotos, una
   consulta abierta no se puede descartar.
 - **Anular.** Una foto guardada por error se anula con motivo: no se borra, pero la API deja de entregar la imagen y sus
@@ -139,7 +139,7 @@ Lunes a viernes de 9:00 a 17:00 y sábados de 9:00 a 12:00, confirmado por el co
 - Visitas, cantidades, indicaciones y alertas de ejemplo son inventadas; no sirven como referencia clínica.
 - El recorrido completo está en María Fernández, teléfono 5012 3456.
 - Hay un solo plan vigente por paciente. Si hacen falta varios en paralelo, hay que sumarlo.
-- «Todas las fotos» en una autorización incluye las que se tomen después.
+- «Todas las fotos» en una autorización incluye las que se tomen después. Se cambia con `ALL_PHOTOS_INCLUDE_FUTURE`.
 - Se pueden tomar fotos aunque falte registrar el fundamento de la documentación clínica: se muestra, no bloquea.
 - Se pueden sumar fotos a una visita pasada, con aviso de que no es de hoy.
 - Plazos, tipos de seguimiento y plantillas son propuestas. El lote es opcional y las alertas son texto libre.

@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { useOrganization } from '@/core/auth/SessionProvider'
 import { isApiError } from '@/core/http/client'
 import { newId } from '@/core/ids'
+import { IS_DEMO } from '@/core/mode'
 import { today } from '@/core/time'
 import clinical from '@/modules/clinical/components/clinical.module.css'
 import { permissionFor } from '../domain/consent'
@@ -88,7 +89,7 @@ function DeliveredCopy({ copy }: { copy: PhotoCopy }) {
             Es una copia sin editar para «{USE_LABELS[copy.use]}». Quedó registrada con tu nombre. Revisá si la imagen permite reconocer a la paciente.
           </Text>
           {/* El nombre del archivo no identifica a la paciente. */}
-          <Button component="a" href={url} download={`copia-${copy.id.slice(0, 8)}.svg`} disabled={!url} fullWidth>
+          <Button component="a" href={url} download={`copia-${copy.id.slice(0, 8)}.${IS_DEMO ? 'svg' : 'jpg'}`} disabled={!url} fullWidth>
             Descargar copia
           </Button>
         </>
