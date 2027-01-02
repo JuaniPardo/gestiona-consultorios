@@ -11,7 +11,10 @@ import { CapturePage } from '@/modules/photos/pages/CapturePage'
 import { PhotoPage } from '@/modules/photos/pages/PhotoPage'
 import { PhotosPage } from '@/modules/photos/pages/PhotosPage'
 import { ReconciliationPage } from '@/modules/reconciliation/pages/ReconciliationPage'
+import { TeamPage } from '@/modules/team/TeamPage'
 import { ErrorState, LoadingState } from '@/shared/states'
+import { GOOGLE_RETURN_PATH } from '@/core/auth/google'
+import { AfterGoogle } from './GoogleLogin'
 import { homePath } from './homePath'
 import { OrganizationLayout } from './OrganizationLayout'
 import { LoginPage } from './pages/LoginPage'
@@ -49,9 +52,11 @@ export function AppRoutes() {
         <Route path="pacientes/:patientId/consulta/:encounterId" element={<ConsultationPage />} />
         <Route path="pendientes" element={<PendingPage />} />
         <Route path="mas" element={<MorePage />} />
+        <Route path="equipo" element={<TeamPage />} />
       </Route>
       <Route path="/instituciones" element={<OrganizationsPage />} />
       <Route path="/plataforma" element={<PlatformPage />} />
+      <Route path={GOOGLE_RETURN_PATH} element={<AfterGoogle session={session} />} />
       <Route path="*" element={<Navigate to={homePath(session)} replace />} />
     </Routes>
   )

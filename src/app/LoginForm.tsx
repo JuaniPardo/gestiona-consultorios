@@ -2,8 +2,8 @@ import { Alert, Button, PasswordInput, Stack, TextInput } from '@mantine/core'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { useSession } from '@/core/auth/SessionProvider'
-import { isApiError } from '@/core/http/client'
 import { homePath } from './homePath'
+import { loginError } from './loginError'
 
 export function LoginForm() {
   const { signIn } = useSession()
@@ -22,11 +22,7 @@ export function LoginForm() {
       // Quien abrió un enlace directo sigue en esa pantalla.
       if (!window.location.pathname.includes('/o/')) void navigate(homePath(session), { replace: true })
     } catch (e) {
-      setError(
-        isApiError(e, 'network') ? 'No hay conexión. Probá de nuevo.'
-        : isApiError(e) ? e.message
-        : 'Algo falló. Probá de nuevo.',
-      )
+      setError(loginError(e))
       setBusy(false)
     }
   }

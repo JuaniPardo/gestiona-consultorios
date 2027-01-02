@@ -28,6 +28,8 @@ const waitForSync = () => vi.setSystemTime(Date.now() + 10_000)
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
+  // Los ejemplos al azar dependen de la hora: a otras, la paciente ya tiene un turno ese lunes.
+  vi.setSystemTime('2027-01-02T13:30:00Z')
   localStorage.clear()
   await resetDemo()
   await signIn(DEMO_USERS.patricia)

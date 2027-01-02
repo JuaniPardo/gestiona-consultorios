@@ -1,6 +1,7 @@
 import { Button, Checkbox, Radio, Stack, Text } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { useOrganization, useSession } from '@/core/auth/SessionProvider'
 import { IS_DEMO } from '@/core/mode'
 import { TemplatesSheet } from '@/modules/clinical/consultation/TemplatesSheet'
@@ -12,7 +13,7 @@ const FAMILY_SOURCE = 'cal_family'
 
 export function MorePage() {
   const { signOut } = useSession()
-  const { can } = useOrganization()
+  const { can, organization } = useOrganization()
   const [templatesOpen, setTemplatesOpen] = useState(false)
 
   return (
@@ -23,6 +24,15 @@ export function MorePage() {
             Editar plantillas
           </Button>
           <TemplatesSheet opened={templatesOpen} onClose={() => setTemplatesOpen(false)} />
+        </Section>
+      )}
+
+      {/* La demo no tiene cuentas reales que invitar. */}
+      {!IS_DEMO && can('team.manage') && (
+        <Section title="Equipo" description="Quién puede entrar y qué puede hacer.">
+          <Button variant="default" component={Link} to={`/o/${organization.slug}/equipo`}>
+            Ver e invitar
+          </Button>
         </Section>
       )}
 

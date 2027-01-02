@@ -14,6 +14,8 @@ security:
 tags:
   - name: Sesión
     description: Identidad y organizaciones
+  - name: Equipo
+    description: Invitaciones y accesos
   - name: Agenda
     description: Disponibilidad, turnos y otros calendarios
   - name: Completar turnos
@@ -51,6 +53,104 @@ paths:
                 email:
                   type: string
                 password:
+                  type: string
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - token
+                  - session
+                properties:
+                  token:
+                    type: string
+                  session:
+                    $ref: "#/components/schemas/Session"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "429":
+          $ref: "#/components/responses/TooManyAttempts"
+        "503":
+          $ref: "#/components/responses/ProviderUnavailable"
+  /auth/options:
+    get:
+      tags:
+        - Sesión
+      operationId: getLoginOptions
+      summary: Formas de ingresar activadas
+      security: []
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - google
+                properties:
+                  google:
+                    type: boolean
+  /auth/google/start:
+    post:
+      tags:
+        - Sesión
+      operationId: startGoogleLogin
+      summary: Empezar el ingreso con Google
+      description: "Devuelve la dirección de Google y guarda en una cookie HttpOnly el secreto del intento. returnTo es la pantalla /ingreso/google de la app."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - returnTo
+              properties:
+                returnTo:
+                  type: string
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - url
+                properties:
+                  url:
+                    type: string
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "503":
+          $ref: "#/components/responses/ProviderUnavailable"
+  /auth/google:
+    post:
+      tags:
+        - Sesión
+      operationId: finishGoogleLogin
+      summary: Terminar el ingreso con Google
+      description: "Cambia el código que trae Google por un ingreso, igual que login. Da de alta a quien tenga una invitación vigente a ese correo. Sin alta ni invitación, 403."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - code
+              properties:
+                code:
                   type: string
       responses:
         "200":
@@ -146,6 +246,116 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /organizations/{orgId}/team:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    get:
+      tags:
+        - Equipo
+      operationId: getTeam
+      summary: Integrantes e invitaciones sin aceptar
+      description: "Permiso: team.manage."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /organizations/{orgId}/team/invitations:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    post:
+      tags:
+        - Equipo
+      operationId: inviteMember
+      summary: Invitar por correo
+      description: "Permiso: team.manage. Vale 14 días. Repetirla con el mismo correo reemplaza la anterior, así que no lleva clave de idempotencia. No envía ningún correo."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationInput"
+      responses:
+        "201":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamInvitation"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/team/invitations/{invitationId}:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      tags:
+        - Equipo
+      operationId: cancelInvitation
+      summary: Cancelar una invitación sin aceptar
+      description: "Permiso: team.manage."
+      responses:
+        "204":
+          description: Hecho, sin contenido
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /organizations/{orgId}/team/members/{membershipId}:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      tags:
+        - Equipo
+      operationId: setMemberStatus
+      summary: Suspender o devolver el acceso
+      description: "Permiso: team.manage. Rige en el pedido siguiente. Nadie puede suspenderse."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  enum:
+                    - active
+                    - suspended
+                  type: string
+      responses:
+        "204":
+          description: Hecho, sin contenido
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
   /organizations/{orgId}/professionals:
     parameters:
       - $ref: "#/components/parameters/orgId"
@@ -3983,6 +4193,81 @@ components:
         - patientQuery
         - candidateCount
       type: object
+    Team:
+      type: object
+      required:
+        - members
+        - invitations
+      properties:
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamMember"
+        invitations:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamInvitation"
+      additionalProperties: false
+    TeamMember:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - roles
+        - status
+        - isSelf
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrganizationRole"
+        status:
+          enum:
+            - active
+            - suspended
+          type: string
+        isSelf:
+          type: boolean
+      additionalProperties: false
+    TeamInvitation:
+      type: object
+      required:
+        - id
+        - email
+        - roles
+        - expiresAt
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrganizationRole"
+        expiresAt:
+          $ref: "#/components/schemas/Instant"
+      additionalProperties: false
+    InvitationInput:
+      type: object
+      required:
+        - email
+        - roles
+      properties:
+        email:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrganizationRole"
+      additionalProperties: false
     SyncStatus:
       enum:
         - synced

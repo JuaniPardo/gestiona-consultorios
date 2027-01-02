@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto'
 import { getConnInfo } from '@hono/node-server/conninfo'
 import { Hono } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
@@ -6,17 +7,27 @@ import { hasPlatformPermission } from '@/core/auth/permissions'
 import type { Membership, Session } from '@/core/auth/types'
 import { HttpProblem, permissionDenied } from '@/core/http/problem'
 import { activeMembership, identify, listOrganizations } from '../access'
+import type { Tokens } from '../auth/provider'
 import { attemptLimiter } from '../auth/rateLimit'
 import { transaction, type Client } from '../db'
+import { GOOGLE_RETURN_PATH } from '@/core/auth/google'
 import { bearer, parseBody, subjectOf, type Ctx, type Deps, type Env } from '../http'
 
 const REFRESH_COOKIE = 'gc_refresh'
+/** Secreto de un intento con Google: sin él, el código de la vuelta no sirve en otro navegador. */
+const GOOGLE_COOKIE = 'gc_google'
 const COOKIE_PATH = '/api/v1/auth'
 
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().min(3, 'Escribí tu correo').max(200),
   password: z.string().min(1, 'Escribí tu contraseña').max(200),
 })
+
+const googleStartSchema = z.object({
+  // Supabase además exige que la dirección esté en su lista de permitidas.
+  returnTo: z.url({ protocol: /^https?$/ }).refine((url) => URL.parse(url)?.pathname === GOOGLE_RETURN_PATH),
+})
+const googleSchema = z.object({ code: z.string().min(1).max(500) })
 
 /** Con `SET LOCAL` se mira cada organización por separado: la base solo muestra la informada. */
 async function sessionOf(db: Client, subject: string): Promise<Session> {
@@ -38,6 +49,8 @@ async function sessionOf(db: Client, subject: string): Promise<Session> {
   }
 }
 
+const googleOff = () => new HttpProblem('provider_unavailable', 'El ingreso con Google no está activado')
+
 export function sessionRoutes({ pool, identity, config }: Deps) {
   const routes = new Hono<Env>()
   const perAccount = attemptLimiter(8)
@@ -48,12 +61,25 @@ export function sessionRoutes({ pool, identity, config }: Deps) {
     (config.CLIENT_IP_HEADER && c.req.header(config.CLIENT_IP_HEADER)?.split(',').at(-1)?.trim()) ||
     getConnInfo(c).remote.address || 'desconocida'
 
+  const secure = config.NODE_ENV === 'production'
   const keepRefresh = (c: Ctx, token: string) =>
     setCookie(c, REFRESH_COOKIE, token, {
-      httpOnly: true, sameSite: 'Strict', path: COOKIE_PATH, secure: config.NODE_ENV === 'production',
+      httpOnly: true, sameSite: 'Strict', path: COOKIE_PATH, secure,
       maxAge: 30 * 24 * 3600,
     })
-  const dropRefresh = (c: Ctx) => deleteCookie(c, REFRESH_COOKIE, { path: COOKIE_PATH, secure: config.NODE_ENV === 'production' })
+  const dropRefresh = (c: Ctx) => deleteCookie(c, REFRESH_COOKIE, { path: COOKIE_PATH, secure })
+
+  /** Cierra en el proveedor lo que se abrió y explica por qué no entra. */
+  const orReject = async <T>(tokens: Tokens, message: string, open: () => Promise<T>): Promise<T> => {
+    try {
+      return await open()
+    } catch (error) {
+      // El proveedor la conoce pero acá no está dada de alta, o está suspendida.
+      if (!(error instanceof HttpProblem)) throw error
+      await identity.signOut(tokens).catch(() => undefined)
+      throw new HttpProblem('permission_denied', message)
+    }
+  }
 
   routes.post('/auth/login', async (c) => {
     const { email, password } = await parseBody(c, loginSchema)
@@ -70,16 +96,43 @@ export function sessionRoutes({ pool, identity, config }: Deps) {
     perAccount.clear(account)
     const subject = await identity.verify(tokens.accessToken)
     if (!subject) throw new HttpProblem('server_error', 'Algo falló. Probá de nuevo.')
-    try {
-      const session = await transaction(pool, 'app_api', (db) => sessionOf(db, subject))
-      keepRefresh(c, tokens.refreshToken)
-      return c.json({ token: tokens.accessToken, session })
-    } catch (error) {
-      // El proveedor la conoce pero acá no está dada de alta, o está suspendida.
-      if (!(error instanceof HttpProblem)) throw error
-      await identity.signOut(tokens).catch(() => undefined)
-      throw new HttpProblem('permission_denied', 'Tu cuenta no tiene acceso. Pedíselo a quien administra el consultorio.')
+    const session = await orReject(tokens, 'Tu cuenta no tiene acceso. Pedíselo a quien administra el consultorio.', () =>
+      transaction(pool, 'app_api', (db) => sessionOf(db, subject)))
+    keepRefresh(c, tokens.refreshToken)
+    return c.json({ token: tokens.accessToken, session })
+  })
+
+  routes.get('/auth/options', async (c) => c.json({ google: (await identity.google?.enabled()) ?? false }))
+
+  routes.post('/auth/google/start', async (c) => {
+    const { returnTo } = await parseBody(c, googleStartSchema)
+    if (!identity.google) throw googleOff()
+    const verifier = randomBytes(32).toString('base64url')
+    setCookie(c, GOOGLE_COOKIE, verifier, { httpOnly: true, sameSite: 'Strict', path: COOKIE_PATH, secure, maxAge: 600 })
+    return c.json({ url: identity.google.url(returnTo, createHash('sha256').update(verifier).digest('base64url')) })
+  })
+
+  routes.post('/auth/google', async (c) => {
+    const { code } = await parseBody(c, googleSchema)
+    if (!identity.google) throw googleOff()
+    const address = addressOf(c)
+    perAddress.assert(address)
+    const verifier = getCookie(c, GOOGLE_COOKIE)
+    deleteCookie(c, GOOGLE_COOKIE, { path: COOKIE_PATH, secure })
+    const login = verifier ? await identity.google.signIn(code, verifier) : null
+    const subject = login && (await identity.verify(login.tokens.accessToken))
+    if (!login || !subject) {
+      perAddress.fail(address)
+      throw new HttpProblem('unauthenticated', 'No se pudo completar el ingreso con Google. Probá de nuevo.')
     }
+    const { tokens, email, name } = login
+    const session = await orReject(tokens, `${email} no tiene acceso. Pedile a quien administra el consultorio que te invite con ese correo.`, () =>
+      transaction(pool, 'app_api', async (db) => {
+        await db.query('SELECT accept_invitations_for_email($1, $2, $3)', [subject, email, name])
+        return sessionOf(db, subject)
+      }))
+    keepRefresh(c, tokens.refreshToken)
+    return c.json({ token: tokens.accessToken, session })
   })
 
   routes.post('/auth/refresh', async (c) => {

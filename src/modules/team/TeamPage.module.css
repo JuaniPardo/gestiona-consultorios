@@ -1,0 +1,23 @@
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--gc-divider);
+}
+
+.person {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.row button {
+  flex-shrink: 0;
+}

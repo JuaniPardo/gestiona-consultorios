@@ -5,6 +5,7 @@ import { BrandProvider } from '@/core/theme/BrandProvider'
 import { BrandMark } from '@/shared/BrandMark'
 import { AccountList } from '../AccountList'
 import { useDemoAccess } from '../demo'
+import { GoogleLogin } from '../GoogleLogin'
 import { LoginForm } from '../LoginForm'
 import classes from './LoginPage.module.css'
 
@@ -24,6 +25,7 @@ function RealLogin() {
         <Text c="dimmed" mb="lg">
           Usá el correo con el que te dieron acceso.
         </Text>
+        <GoogleLogin />
         <LoginForm />
       </section>
     </main>
