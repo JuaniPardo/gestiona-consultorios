@@ -39,7 +39,7 @@ function Shell() {
       </a>
       <nav className={classes.nav} aria-label="Principal">
         <div className={classes.brand}>
-          <BrandMark branding={organization.branding} onDark />
+          <BrandMark branding={organization.branding} onDark compact />
         </div>
         {items.map(({ path, label, icon: Icon }, index) => (
           <Fragment key={path}>

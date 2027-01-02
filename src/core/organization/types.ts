@@ -2,13 +2,29 @@ import type { LocalTime } from '../time'
 
 export type ModuleKey = 'google_calendar' | 'icloud_calendar' | 'whatsapp' | 'follow_ups' | 'clinical'
 
+/**
+ * Archivos de marca, como rutas dentro de `public/`. El que falte se reemplaza por
+ * el nombre escrito o el icono neutro, nunca por el de otra institución.
+ */
+export interface BrandAssets {
+  /** Logo completo para fondos claros. */
+  logoOnLight?: string
+  /** Logo completo para fondos oscuros. */
+  logoOnDark?: string
+  /** Símbolo solo, para espacios chicos. */
+  isotypeOnLight?: string
+  isotypeOnDark?: string
+  /** Icono de la pestaña del navegador. */
+  favicon?: string
+}
+
 /** Marca por organización. Todo campo ausente cae en el tema neutro. */
 export interface Branding {
   displayName: string
   tagline?: string
   /** Una o dos letras para el isotipo si no hay imagen. */
   monogram: string
-  logoUrl?: string
+  assets?: BrandAssets
   colors: {
     /** Acciones principales, selección y enlaces. */
     primary: string

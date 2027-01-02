@@ -27,7 +27,7 @@ export default defineConfig({
         globIgnores: ['**/*{cyrillic,greek,vietnamese}*'],
       },
       manifest: {
-        name: isDemo ? 'Consultorios Corvera (demo)' : 'Consultorios Corvera',
+        name: isDemo ? 'Dra. Patricia Corvera (demo)' : 'Dra. Patricia Corvera',
         short_name: 'Corvera',
         description: isDemo ? 'Demostración con datos ficticios' : 'Agenda y pacientes',
         lang: 'es',
@@ -39,7 +39,7 @@ export default defineConfig({
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
     }),

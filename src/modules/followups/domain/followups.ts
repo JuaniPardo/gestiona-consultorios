@@ -29,4 +29,4 @@ export function urgencyOf(f: Pick<FollowUpView, 'interrupted' | 'reviewOn'>, tod
 
 /** Mensaje editable. Nunca nombra el motivo, el procedimiento ni el tipo de control. */
 export const contactMessage = (firstName: string, organizationName: string): string =>
-  `Hola, ${firstName}. Te escribo de ${organizationName} para coordinar tu próxima visita. ¿Qué día te queda bien?`
+  `Hola, ${firstName}. Te escribo para coordinar tu próxima visita. ¿Qué día te queda bien?\n${organizationName}`

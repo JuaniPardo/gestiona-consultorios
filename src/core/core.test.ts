@@ -28,6 +28,7 @@ describe('marca', () => {
     expect(brand.displayName).toBe('Otra')
     expect(brand.colors.primary).toBe('#7A9A7E')
     expect(brand.colors.navigation).toBe(NEUTRAL_BRANDING.colors.navigation)
+    expect(brand.assets).toBeUndefined()
   })
   it.each([
     ['Corvera', CORVERA.branding.colors.primary],

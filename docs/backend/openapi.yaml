@@ -2019,6 +2019,20 @@ components:
     Branding:
       description: Marca por organización. Todo campo ausente cae en el tema neutro.
       properties:
+        assets:
+          description: Archivos de marca, como rutas dentro de la app. El que falte nunca se reemplaza por el de otra institución.
+          properties:
+            favicon:
+              type: string
+            isotypeOnDark:
+              type: string
+            isotypeOnLight:
+              type: string
+            logoOnDark:
+              type: string
+            logoOnLight:
+              type: string
+          type: object
         colors:
           properties:
             accent:
@@ -2063,8 +2077,6 @@ components:
             - heading
             - body
           type: object
-        logoUrl:
-          type: string
         monogram:
           description: Una o dos letras para el isotipo si no hay imagen.
           type: string

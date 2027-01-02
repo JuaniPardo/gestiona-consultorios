@@ -41,6 +41,8 @@ demo simula distinto está en `docs/backend/03-api.md`.
   Cambiar la paciente descarta la confirmación. Un turno sin texto no puede quedarse sin paciente.
 - **Dos turnos el mismo día.** Reservar, mover o vincular avisa con `availability_warning` (`same_patient`).
 - **Marca.** Usar `brand`, `success`, `warning`, `danger`, `info` y las variables `--gc-*`. Ningún color fijo.
+- **Logos.** Cada institución guarda los suyos en `public/brands/<slug>/` y los nombra en `branding.assets`. Si falta uno, se
+  muestra el nombre escrito o el icono neutro. El icono al instalar la app (`public/icons`) es uno solo por publicación.
 - **Completitud.** Se calcula con `completenessOf`. Completar un turno no confirma la asistencia.
 
 ## Historia clínica
