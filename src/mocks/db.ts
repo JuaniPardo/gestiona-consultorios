@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable, type Table } from 'dexie'
+import { CORVERA } from './seed/corvera'
 import type { OrganizationRole, User } from '@/core/auth/types'
 import type { Organization } from '@/core/organization/types'
 import type { Appointment, CalendarEvent, CalendarSource } from '@/modules/agenda/types'
@@ -147,6 +148,10 @@ export class DemoDatabase extends Dexie {
           o.modules = [...new Set([...o.modules, 'follow_ups' as const, 'clinical' as const])]
         }),
       )
+    // Logos de Corvera, sin borrar lo que ya se haya probado.
+    this.version(7)
+      .stores({})
+      .upgrade((tx) => tx.table<Organization>('organizations').update(CORVERA.id, { branding: CORVERA.branding }))
   }
 }
 

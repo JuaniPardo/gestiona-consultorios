@@ -9,6 +9,21 @@
   color: var(--gc-nav-text);
 }
 
+.logo {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  max-height: 160px;
+  object-fit: contain;
+  object-position: left;
+}
+
+.isotype {
+  flex: none;
+  height: 40px;
+  width: auto;
+}
+
 .monogram {
   flex: none;
   width: 40px;

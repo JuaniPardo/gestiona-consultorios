@@ -13,6 +13,11 @@ export const CORVERA: Organization = {
     displayName: 'Consultorios Corvera',
     tagline: 'Medicina estética',
     monogram: 'C',
+    assets: {
+      logoOnDark: 'brands/corvera/logo-fondo-oscuro.png',
+      isotypeOnDark: 'brands/corvera/isotipo-fondo-oscuro.png',
+      favicon: 'brands/corvera/favicon.png',
+    },
     colors: {
       primary: '#2F4858',
       navigation: '#20343F',
