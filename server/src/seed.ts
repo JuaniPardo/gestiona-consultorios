@@ -102,17 +102,56 @@ export async function seed(connectionString: string, subjectOf: (email: string) 
   }
 }
 
-/** Crea las cuentas ficticias en Supabase Auth y devuelve sus identificadores por correo. */
+/** Si la base ya tiene alguna institución, de ejemplo o no. */
+export async function hasOrganizations(connectionString: string): Promise<boolean> {
+  const client = new pg.Client({ connectionString })
+  await client.connect()
+  try {
+    await client.query('BEGIN; SET LOCAL ROLE app_owner')
+    const { rows } = await client.query<{ n: number }>('SELECT count(*)::int AS n FROM app.organizations')
+    await client.query('ROLLBACK')
+    return rows[0]!.n > 0
+  } finally {
+    await client.end()
+  }
+}
+
+/**
+ * Crea las cuentas ficticias en Supabase Auth y devuelve sus identificadores por correo. Si
+ * un intento anterior ya las creó, las reutiliza y les pone la contraseña indicada.
+ */
 export async function createSupabaseAccounts(url: string, secretKey: string, password: string): Promise<Map<string, string>> {
+  const admin = async (method: string, path: string, body?: unknown): Promise<Response> =>
+    fetch(`${url.replace(/\/$/, '')}/admin/users${path}`, {
+      method,
+      headers: {
+        apikey: secretKey,
+        'Content-Type': 'application/json',
+        // Las claves sb_secret_… no son un JWT y van solo en `apikey`. Las anteriores van en los dos.
+        ...(!secretKey.startsWith('sb_') && { Authorization: `Bearer ${secretKey}` }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(20_000),
+    })
+  const check = (response: Response, email: string) => {
+    if (!response.ok) throw new Error(`No se pudo crear ${email} en el proveedor de acceso (${response.status})`)
+  }
+
   const ids = new Map<string, string>()
   for (const email of Object.values(SEED_ACCOUNTS)) {
-    const response = await fetch(`${url.replace(/\/$/, '')}/admin/users`, {
-      method: 'POST',
-      headers: { apikey: secretKey, Authorization: `Bearer ${secretKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, email_confirm: true }),
-    })
-    if (!response.ok) throw new Error(`No se pudo crear ${email} en el proveedor de acceso (${response.status})`)
-    ids.set(email, ((await response.json()) as { id: string }).id)
+    const created = await admin('POST', '', { email, password, email_confirm: true })
+    if (created.status === 422) {
+      const list = await admin('GET', '?page=1&per_page=200')
+      check(list, email)
+      const { users } = (await list.json()) as { users: { id: string; email?: string }[] }
+      const existing = users.find((u) => u.email === email)
+      if (!existing) check(created, email)
+      check(await admin('PUT', `/${existing!.id}`, { password, email_confirm: true }), email)
+      ids.set(email, existing!.id)
+      continue
+    }
+    check(created, email)
+    ids.set(email, ((await created.json()) as { id: string }).id)
   }
   return ids
 }

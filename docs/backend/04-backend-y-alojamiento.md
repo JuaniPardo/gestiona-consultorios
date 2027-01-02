@@ -2,8 +2,8 @@
 
 Precios públicos en USD, sin impuestos, consultados el 1 de enero de 2027. No se creó ninguna cuenta.
 
-> **Propuesta del 2 de enero de 2027, sin confirmar.** Mantener PostgreSQL y el acceso en Supabase, alojar la API en Google
-> Cloud Run en lugar de Fly.io y guardar las fotos en R2 con direcciones firmadas. La API ya es un contenedor estándar y
+> **Decidido el 1 de enero de 2027.** PostgreSQL y el acceso quedan en Supabase, la API se aloja en Google
+> Cloud Run en lugar de Fly.io y se guardan las fotos en R2 con direcciones firmadas. La API ya es un contenedor estándar y
 > sirve para ambos. El costo de Cloud Run no está calculado; los números de abajo son los de la propuesta original. Ver
 > [qué tener en cuenta](desarrollo.md#contenedor).
 
