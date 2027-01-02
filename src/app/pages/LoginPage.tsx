@@ -1,4 +1,4 @@
-import { Text, Title } from '@mantine/core'
+import { Anchor, Group, Text, Title } from '@mantine/core'
 import { IS_DEMO } from '@/core/mode'
 import type { Branding } from '@/core/organization/types'
 import { BrandProvider } from '@/core/theme/BrandProvider'
@@ -27,6 +27,12 @@ function RealLogin() {
         </Text>
         <GoogleLogin />
         <LoginForm />
+        {/* Google exige que se vean sin ingresar. Son páginas aparte, en public/. */}
+        <Group component="nav" aria-label="Sobre la app" gap="md" mt="xl">
+          <Anchor href={`${import.meta.env.BASE_URL}acerca.html`}>Qué es Corvera</Anchor>
+          <Anchor href={`${import.meta.env.BASE_URL}privacidad.html`}>Privacidad</Anchor>
+          <Anchor href={`${import.meta.env.BASE_URL}terminos.html`}>Términos</Anchor>
+        </Group>
       </section>
     </main>
   )

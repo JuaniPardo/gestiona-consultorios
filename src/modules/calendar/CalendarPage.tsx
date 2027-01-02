@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Radio, Stack, Text } from '@mantine/core'
+import { Alert, Anchor, Button, Group, Radio, Stack, Text } from '@mantine/core'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useOrganization } from '@/core/auth/SessionProvider'
@@ -83,7 +83,8 @@ function Connect({ available, hasAgenda, initial = 'reduced', again }: { availab
       )}
       <ProfileChoice value={profile} onChange={setProfile} disabled={start.isPending} />
       <Text size="sm" c="dimmed">
-        Nunca se envían el servicio, el teléfono, las notas ni nada de la historia. El nombre puede verse en las notificaciones del teléfono.
+        Nunca se envían el servicio, el teléfono, las notas ni nada de la historia. El nombre puede verse en las notificaciones del teléfono.{' '}
+        <Anchor href={`${import.meta.env.BASE_URL}privacidad.html`}>Política de privacidad</Anchor>
       </Text>
       <OneWay />
       {start.error && <Alert color="danger" role="alert">{messageOf(start.error)}</Alert>}

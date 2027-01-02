@@ -146,7 +146,9 @@ elija, que puede no ser la que usa para ingresar. **Por ahora va en un solo sent
 
 1. En Google Cloud, *Google Auth Platform → Clients*: crear un cliente *Web application* con la dirección de retorno
    `https://<dirección de la app>/conexion/google-calendar`. Puede ser el del ingreso, si se tiene su secreto.
-2. En *Audience*, publicar la app (*In production*). En modo de prueba, Google corta la conexión a los 7 días.
+2. En *Audience*, publicar la app (*In production*). En modo de prueba, Google corta la conexión a los 7 días. El botón se habilita al completar
+   *Branding* con las páginas públicas de `public/`: `acerca.html`, `privacidad.html` y `terminos.html`. **Son un borrador:** antes hay que
+   completar lo marcado y revisarlas. Si cambia lo que la app hace con los datos de Google, actualizarlas.
 3. En Cloud Shell, con la app ya publicada: `bash scripts/activar-calendario.sh`. Pide el identificador y el secreto, y programa la tarea.
 
 Si Google muestra un aviso de app sin verificar, es porque considera sensible el permiso. Conviene verificarla antes de sumar otras instituciones.
