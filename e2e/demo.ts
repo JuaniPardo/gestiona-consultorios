@@ -26,7 +26,7 @@ export async function enter(page: Page, name: 'Patricia' | 'Sofía' | 'Marta' | 
 export const sheet = (page: Page) => page.getByRole('dialog')
 
 /** Barra inferior en el iPhone, menú lateral en la MacBook. */
-export const openNav = (page: Page, name: 'Agenda' | 'Pacientes' | 'Agendar' | 'Más') => {
+export const openNav = (page: Page, name: 'Agenda' | 'Pacientes' | 'Agendar' | 'Pendientes' | 'Más') => {
   const nav = page.getByRole('navigation', { name: 'Principal' })
   return (name === 'Agendar' ? nav.getByRole('button', { name }) : nav.getByRole('link', { name })).click()
 }

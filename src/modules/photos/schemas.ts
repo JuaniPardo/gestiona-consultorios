@@ -42,4 +42,8 @@ export const captureSchema = z.object({
 })
 export type CaptureInput = z.input<typeof captureSchema>
 
+export const voidSchema = z.object({
+  reason: z.string().trim().min(1, 'Escribí el motivo').max(200, 'Hasta 200 caracteres'),
+})
+
 export const copySchema = z.object({ use: z.enum(IMAGE_USES) })

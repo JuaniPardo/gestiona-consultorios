@@ -10,6 +10,7 @@ import { PhotoImage } from '../components/PhotoImage'
 import classes from '../components/photos.module.css'
 import { PhotosShell } from '../components/PhotosShell'
 import { PhotoUses } from '../components/PhotoUses'
+import { VoidPhoto } from '../components/VoidPhoto'
 import { VIEW_LABELS, visitTitle, ZONE_LABELS } from '../domain/labels'
 
 export function PhotoPage() {
@@ -46,6 +47,7 @@ export function PhotoPage() {
                 />
               </div>
               <PhotoUses photo={photo} record={record} />
+              <VoidPhoto photo={photo} />
             </div>
           </div>
         )

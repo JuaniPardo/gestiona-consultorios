@@ -46,7 +46,7 @@ export const STATE_COLORS: Record<UseState | 'partial', string> = {
   expired: 'warning',
 }
 
-export const visitTitle = (visit: PhotoVisit): string => visit.procedures.join(', ') || visit.reason
+export const visitTitle = (visit: PhotoVisit): string => visit.procedures.join(', ') || visit.reason || 'Consulta sin motivo escrito'
 
 export function describeScope(scope: DecisionScope, record: PhotoRecord, dateOf: (visit: PhotoVisit) => string): string {
   switch (scope.kind) {

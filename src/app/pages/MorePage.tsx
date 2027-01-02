@@ -1,7 +1,8 @@
 import { Button, Checkbox, Radio, Stack, Text } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useState } from 'react'
-import { useSession } from '@/core/auth/SessionProvider'
+import { useOrganization, useSession } from '@/core/auth/SessionProvider'
+import { TemplatesSheet } from '@/modules/clinical/consultation/TemplatesSheet'
 import { Page, Section } from '@/shared/Page'
 import { AccountList } from '../AccountList'
 import { useDemoSettings, useResetDemo, useUpdateDemoSettings, type DemoSettingsView } from '../demo'
@@ -13,10 +14,21 @@ export function MorePage() {
   const { data: settings } = useDemoSettings()
   const update = useUpdateDemoSettings()
   const reset = useResetDemo()
+  const { can } = useOrganization()
   const [confirming, setConfirming] = useState(false)
+  const [templatesOpen, setTemplatesOpen] = useState(false)
 
   return (
     <Page title="Más">
+      {can('clinical_records.write') && (
+        <Section title="Plantillas" description="Zonas, productos e indicaciones habituales de cada procedimiento.">
+          <Button variant="default" onClick={() => setTemplatesOpen(true)}>
+            Editar plantillas
+          </Button>
+          <TemplatesSheet opened={templatesOpen} onClose={() => setTemplatesOpen(false)} />
+        </Section>
+      )}
+
       <Section title="Probar con otro rol" description="Cada cuenta ve solo lo que su rol permite.">
         <AccountList />
       </Section>
@@ -45,7 +57,7 @@ export function MorePage() {
       <Section title="Restablecer la demo" description="Borra lo que probaste y vuelve a los datos de ejemplo de hoy.">
         {confirming ? (
           <Stack gap="sm" align="flex-start">
-            <Text>Se van a borrar los turnos y pacientes que cargaste. ¿Seguimos?</Text>
+            <Text>Se van a borrar los turnos, pacientes y consultas que cargaste. ¿Seguimos?</Text>
             <Button
               color="danger"
               loading={reset.isPending}

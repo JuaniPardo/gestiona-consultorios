@@ -18,6 +18,8 @@ export interface Photo {
   view: PhotoView
   takenAt: Instant
   takenBy: string
+  /** Guardada por error. Se conserva la constancia, pero la imagen no se entrega más. */
+  voided?: { at: Instant; by: string; reason: string }
 }
 
 /** Salidas fuera de la historia. Cada una necesita su propia autorización. */
@@ -88,12 +90,15 @@ export interface PhotoVisit {
   occurredAt: Instant
   reason: string
   procedures: string[]
+  /** Consulta sin cerrar. */
+  open: boolean
 }
 
 export interface PhotoRecord {
   /** De la más reciente a la más antigua, igual que las fotos. */
   visits: PhotoVisit[]
   photos: (Photo & { authorName: string })[]
+  voidedPhotos: (Omit<Photo, 'voided'> & { voided: { at: Instant; reason: string; authorName: string } })[]
   /** De la primera a la vigente. */
   decisions: (ImageDecision & { authorName: string })[]
   copies: (PhotoCopy & { authorName: string })[]

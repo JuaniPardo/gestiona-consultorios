@@ -6,9 +6,11 @@ import type {
   PlanRevision,
   PlanStep,
   Procedure,
+  ProcedureTemplate,
 } from '@/modules/clinical/types'
 import type { Appointment } from '@/modules/agenda/types'
-import type { SeedData } from './build'
+import type { FollowUp } from '@/modules/followups/types'
+import { DEMO_USERS, type SeedData } from './build'
 import { CORVERA, CORVERA_HOURS, HOLIDAYS } from './corvera'
 
 export interface ClinicalSeed {
@@ -16,6 +18,8 @@ export interface ClinicalSeed {
   initialSummaries: InitialSummary[]
   clinicalAlerts: ClinicalAlert[]
   planRevisions: PlanRevision[]
+  procedureTemplates: ProcedureTemplate[]
+  followUps: FollowUp[]
 }
 
 /** Paciente con el recorrido completo: qué se conversó, qué se acordó y qué se hizo. */
@@ -211,8 +215,52 @@ export function addClinicalData(base: SeedData, todayDate: LocalDate, now: Insta
     )
   }
 
+  // ---- Pendientes: vencido, próximo, lejano, delegado y uno cuyo turno se canceló
+  const recent = [...latest.values()]
+    .filter(({ encounter, template }) => encounter.procedures.length && template.next)
+    .sort((a, b) => b.encounter.occurredAt.localeCompare(a.encounter.occurredAt))
+  const pending: [inDays: number, responsibleUserId: string][] = [
+    [-3, authorId],
+    [2, DEMO_USERS.receptionist],
+    [20, authorId],
+    [3, DEMO_USERS.receptionist],
+    [-1, DEMO_USERS.receptionist],
+  ]
+  const followUps = recent.slice(0, pending.length).map(({ encounter, template }, i): FollowUp => {
+    const [inDays, responsibleUserId] = pending[i]!
+    const title = template.next!.title
+    const kind = title.startsWith('Reevaluar') ? 'reassessment' : title.startsWith('Control') ? 'control' : 'session'
+    const id = `seg_00${i + 1}`
+    encounter.outcome = { type: 'follow_up', followUpId: id }
+    return {
+      id, organizationId, patientId: encounter.patientId, encounterId: encounter.id, kind, reason: title,
+      reviewOn: addDays(todayDate, inDays), responsibleUserId, status: 'open', version: 1,
+      createdAt: encounter.closedAt, updatedAt: encounter.closedAt,
+    }
+  })
+  const dropped = followUps[3]
+  if (dropped) {
+    const start = toInstant(dropped.reviewOn, '10:00', tz)
+    const appointment: Appointment = {
+      id: 'apt_cancelado', organizationId, patientId: dropped.patientId, professionalId: professional.id, serviceId: 'srv_control',
+      start, end: addMinutes(start, 30), originalText: '', origin: 'app', confirmation: 'declined', attention: 'cancelled',
+      sync: 'synced', version: 2, createdAt: dropped.createdAt, updatedAt: dropped.createdAt,
+    }
+    appointments.push(appointment)
+    Object.assign(dropped, { status: 'scheduled', appointmentId: appointment.id })
+  }
+
+  const procedureTemplates = Object.values(TEMPLATES).flatMap(({ procedures, indications }) =>
+    procedures.map((p): ProcedureTemplate => ({
+      id: `plt_${p.serviceId}`, organizationId, serviceId: p.serviceId, name: p.name, zones: p.zones,
+      products: p.products.map(({ name, unit }) => ({ name, unit })), indications, version: 1,
+    })),
+  )
+
   return {
     ...base,
+    procedureTemplates,
+    followUps,
     appointments,
     encounters,
     planRevisions,

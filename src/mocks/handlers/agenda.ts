@@ -16,7 +16,9 @@ import type {
   SlotTakenDetails,
 } from '@/modules/agenda/types'
 import { patientName } from '@/modules/patients/types'
+import type { z } from 'zod'
 import { db, getSettings } from '../db'
+import { followUpToSchedule, linkFollowUp } from './followups'
 import { authorize, createOnce, exclusive, HttpProblem, parseBody, respond, respondWrite, type Access } from './http'
 import { findPatient } from './patients'
 
@@ -187,6 +189,22 @@ export function assertPatientChange(current: Appointment, patientId: string | un
   }
 }
 
+/** Comprueba todo lo necesario para reservar y arma el turno, sin guardarlo. Llamar dentro de `exclusive`. */
+export async function prepareAppointment(
+  access: Access,
+  { acceptWarnings, followUpId: _followUpId, ...input }: z.output<typeof appointmentInputSchema>,
+): Promise<Appointment> {
+  const orgId = access.organization.id
+  if (input.patientId) await findPatient(orgId, input.patientId)
+  await assertService(orgId, input.serviceId)
+  assertAccepted([...(await assertFree(access, input)), ...(await samePatientWarnings(access, input))], acceptWarnings)
+  const now = nowInstant()
+  return {
+    id: newId(), organizationId: orgId, ...input, origin: 'app', confirmation: 'not_requested',
+    attention: 'scheduled', sync: 'pending', version: 1, createdAt: now, updatedAt: now,
+  }
+}
+
 export const agendaHandlers = [
   http.get('*/api/v1/organizations/:orgId/professionals', ({ request, params }) =>
     respond(async () => {
@@ -276,20 +294,19 @@ export const agendaHandlers = [
   http.post('*/api/v1/organizations/:orgId/appointments', ({ request, params }) =>
     respondWrite(async () => {
       const access = await authorize(request, params.orgId, 'appointments.write')
-      const { acceptWarnings, ...input } = await parseBody(request, appointmentInputSchema)
-      const orgId = access.organization.id
-      const saved = await exclusive(() =>
-        createOnce(orgId, request, db.appointments, async (): Promise<Appointment> => {
-          if (input.patientId) await findPatient(orgId, input.patientId)
-          await assertService(orgId, input.serviceId)
-          assertAccepted([...(await assertFree(access, input)), ...(await samePatientWarnings(access, input))], acceptWarnings)
-          const now = nowInstant()
-          return {
-            id: newId(), organizationId: orgId, ...input, origin: 'app', confirmation: 'not_requested',
-            attention: 'scheduled', sync: 'pending', version: 1, createdAt: now, updatedAt: now,
+      const input = await parseBody(request, appointmentInputSchema)
+      const saved = await exclusive(async () => {
+        const followUp = input.followUpId ? await followUpToSchedule(access, input.followUpId, input.patientId) : undefined
+        const appointment = await createOnce(access.organization.id, request, db.appointments, () => {
+          if (followUp && !followUp.pending) {
+            throw new HttpProblem('validation', 'Ese seguimiento ya no está pendiente. Agendá el turno aparte.')
           }
-        }),
-      )
+          return prepareAppointment(access, input)
+        })
+        // En un reintento el turno ya existe: solo falta asegurar el vínculo.
+        if (followUp?.pending) await linkFollowUp(followUp.row, appointment)
+        return appointment
+      })
       return toView(saved)
     }, 201),
   ),

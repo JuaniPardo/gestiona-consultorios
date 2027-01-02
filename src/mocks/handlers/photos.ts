@@ -4,7 +4,7 @@ import { addMinutes, nowInstant, today } from '@/core/time'
 import { patientName } from '@/modules/patients/types'
 import { decisionFor, stateOf } from '@/modules/photos/domain/consent'
 import { CAPTURE_LOOK, paletteOf } from '@/modules/photos/domain/illustration'
-import { captureSchema, copySchema, decisionSchema } from '@/modules/photos/schemas'
+import { captureSchema, copySchema, decisionSchema, voidSchema } from '@/modules/photos/schemas'
 import type {
   CaptureBlockedDetails,
   CaptureLink,
@@ -19,7 +19,7 @@ import type {
 } from '@/modules/photos/types'
 import { db } from '../db'
 import { fileRow } from '../seed/photos'
-import { authorizeClinical } from './clinical'
+import { authorizeClinical, encountersOf } from './clinical'
 import { authorize, createOnce, exclusive, HttpProblem, parseBody, respond, respondWrite } from './http'
 
 type Request = Parameters<typeof authorize>[0]
@@ -27,12 +27,20 @@ type Params = Record<string, unknown>
 
 const LINK_MINUTES = 10
 
-/** Única lectura de visitas del módulo. */
+/** Única lectura de visitas del módulo: las cerradas, ya corregidas, y las abiertas. El id es el mismo antes y después de cerrar. */
 async function visitsOf(orgId: string, patientId: string): Promise<PhotoVisit[]> {
-  const encounters = await db.encounters.where('[organizationId+patientId]').equals([orgId, patientId]).toArray()
-  return encounters
+  const [closed, drafts] = await Promise.all([
+    encountersOf(orgId, patientId),
+    db.encounterDrafts.where('[organizationId+patientId]').equals([orgId, patientId]).toArray(),
+  ])
+  return [
+    ...drafts.map(({ id, occurredAt, content }) => ({ id, occurredAt, ...content, open: true })),
+    ...closed.map((e) => ({ ...e, open: false })),
+  ]
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
-    .map(({ id, occurredAt, reason, procedures }) => ({ id, occurredAt, reason, procedures: procedures.map((p) => p.name) }))
+    .map(({ id, occurredAt, reason, procedures, open }) => ({
+      id, occurredAt, reason, open, procedures: procedures.map((p) => p.name).filter(Boolean),
+    }))
 }
 
 async function visitOf(orgId: string, patientId: string, encounterId: string): Promise<PhotoVisit> {
@@ -41,17 +49,21 @@ async function visitOf(orgId: string, patientId: string, encounterId: string): P
   return visit
 }
 
-const photosOf = async (orgId: string, patientId: string): Promise<Photo[]> =>
+const allPhotosOf = async (orgId: string, patientId: string): Promise<Photo[]> =>
   (await db.photos.where('[organizationId+patientId]').equals([orgId, patientId]).toArray())
     .sort((a, b) => b.takenAt.localeCompare(a.takenAt) || a.id.localeCompare(b.id))
+
+/** Sin las anuladas. */
+const photosOf = async (orgId: string, patientId: string): Promise<Photo[]> =>
+  (await allPhotosOf(orgId, patientId)).filter((p) => !p.voided)
 
 const decisionsOf = (orgId: string, patientId: string): Promise<ImageDecision[]> =>
   db.imageDecisions.where('[organizationId+patientId]').equals([orgId, patientId]).sortBy('sequence')
 
-/** Una foto ajena y una inexistente responden igual. */
+/** Una foto ajena, una anulada y una inexistente responden igual. */
 async function findPhoto(orgId: string, patientId: string, photoId: unknown): Promise<Photo> {
   const photo = await db.photos.get(String(photoId))
-  if (!photo || photo.organizationId !== orgId || photo.patientId !== patientId) {
+  if (!photo || photo.voided || photo.organizationId !== orgId || photo.patientId !== patientId) {
     throw new HttpProblem('not_found', 'No encontramos esa foto')
   }
   return photo
@@ -130,7 +142,7 @@ export const photoHandlers = [
       const { organization, patientId } = await authorizeClinical(request, params, 'clinical_photos.read')
       const [visits, photos, decisions, copies, users] = await Promise.all([
         visitsOf(organization.id, patientId),
-        photosOf(organization.id, patientId),
+        allPhotosOf(organization.id, patientId),
         decisionsOf(organization.id, patientId),
         db.photoCopies.where('[organizationId+patientId]').equals([organization.id, patientId]).sortBy('createdAt'),
         db.users.toArray(),
@@ -138,7 +150,10 @@ export const photoHandlers = [
       const name = (id: string) => users.find((u) => u.id === id)?.name ?? 'Sin dato'
       return {
         visits,
-        photos: photos.map((p) => ({ ...p, authorName: name(p.takenBy) })),
+        photos: photos.filter((p) => !p.voided).map((p) => ({ ...p, authorName: name(p.takenBy) })),
+        voidedPhotos: photos.flatMap(({ voided, ...p }) =>
+          voided ? [{ ...p, voided: { at: voided.at, reason: voided.reason, authorName: name(voided.by) } }] : [],
+        ),
         decisions: decisions.map((d) => ({ ...d, authorName: name(d.recordedBy) })),
         copies: copies.map((c) => ({ ...c, authorName: name(c.createdBy) })),
       }
@@ -147,6 +162,21 @@ export const photoHandlers = [
 
   fileHandler('original'),
   fileHandler('thumbnail'),
+
+  // No se borra: queda quién la anuló y por qué, y la imagen deja de entregarse.
+  http.post(`${PATIENT}/photos/:photoId/void`, ({ request, params }) =>
+    respondWrite(async () => {
+      const { organization, patientId, user } = await authorizeClinical(request, params, 'clinical_photos.write')
+      const { reason } = await parseBody(request, voidSchema)
+      await exclusive(async () => {
+        const row = await db.photos.get(String(params.photoId))
+        // Reintento de una anulación que ya se guardó.
+        if (row?.voided && row.organizationId === organization.id && row.patientId === patientId) return
+        const photo = await findPhoto(organization.id, patientId, params.photoId)
+        await db.photos.put({ ...photo, voided: { at: nowInstant(), by: user.id, reason } })
+      })
+    }),
+  ),
 
   // ---- Decisiones y salidas
   http.post(`${PATIENT}/image-decisions`, ({ request, params }) =>
@@ -258,6 +288,8 @@ export const photoHandlers = [
           if (input.patientId !== link.patientId || input.encounterId !== link.encounterId) {
             throw new HttpProblem('validation', 'La foto no corresponde a esta visita')
           }
+          // La consulta pudo descartarse desde la MacBook.
+          await visitOf(organization.id, link.patientId, link.encounterId)
           const photo: Photo = {
             id: newId(), organizationId: organization.id, patientId: link.patientId, encounterId: link.encounterId,
             zone: input.zone, view: input.view, takenAt: nowInstant(), takenBy: user.id,

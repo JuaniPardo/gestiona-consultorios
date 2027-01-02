@@ -40,6 +40,9 @@ export const minutesBetween = (start: Instant, end: Instant): number =>
 export const addDays = (date: LocalDate, days: number): LocalDate =>
   dayjs.utc(date).add(days, 'day').format('YYYY-MM-DD')
 
+export const addMonths = (date: LocalDate, months: number): LocalDate =>
+  dayjs.utc(date).add(months, 'month').format('YYYY-MM-DD')
+
 /** 0 = domingo … 6 = sábado. */
 export const weekdayOf = (date: LocalDate): number => dayjs.utc(date).day()
 

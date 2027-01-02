@@ -136,6 +136,47 @@ test('prueba negativa: docencia habilitada, redes bloqueadas, y revocar corta la
   await expect(use('Docencia o cursos').getByRole('button')).toHaveCount(0)
 })
 
+test('fotos en una consulta abierta: vuelve a lo escrito y no deja descartarla', async ({ page }) => {
+  await enter(page)
+  await page.goto('/o/corvera/pacientes/pat_001')
+  await page.getByRole('button', { name: 'Registrar consulta' }).click()
+  await page.getByLabel('Motivo').fill('Control de labios')
+  await page.getByRole('link', { name: 'Agregar fotos' }).click()
+  await page.getByRole('button', { name: 'Tomar fotos' }).click()
+  if (isPhone(page)) {
+    await sheet(page).getByRole('button', { name: 'Empezar' }).click()
+  } else {
+    await sheet(page).getByRole('button', { name: 'Vincular el celular' }).click()
+    const path = await sheet(page).getByRole('link', { name: 'Abrir pantalla del celular' }).getAttribute('href')
+    await page.goto(path!)
+  }
+  await page.getByRole('button', { name: /^Sí, es/ }).click()
+  await page.getByRole('button', { name: 'Sacar foto' }).click()
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await expect(page.getByText('1 foto en esta visita.')).toBeVisible()
+  await page.getByRole('link', { name: 'Terminar y ver las fotos' }).click()
+  await page.getByRole('link', { name: 'Volver a la consulta' }).click()
+  await expect(page.getByLabel('Motivo')).toHaveValue('Control de labios')
+  await expect(page.getByRole('link', { name: 'Fotos de esta visita (1)' })).toBeVisible()
+  await page.getByRole('button', { name: 'Descartar', exact: true }).click()
+  await page.getByRole('button', { name: 'Descartar consulta' }).click()
+  await expect(page.getByText(/ya tiene fotos guardadas/)).toBeVisible()
+})
+
+test('anular una foto pide el motivo, la saca de la galería y deja constancia', async ({ page }) => {
+  await enter(page)
+  await page.goto(`${PHOTOS}/foto_3_4`)
+  await page.getByRole('button', { name: 'Anular esta foto' }).click()
+  await sheet(page).getByRole('button', { name: 'Anular foto' }).click()
+  await expect(sheet(page).getByText('Escribí el motivo')).toBeVisible()
+  await sheet(page).getByLabel('Motivo').fill('Era de otra visita')
+  await sheet(page).getByRole('button', { name: 'Anular foto' }).click()
+  await expect(page.getByRole('heading', { name: 'Fotos anuladas' })).toBeVisible()
+  await expect(page.getByText('Motivo: Era de otra visita')).toBeVisible()
+  await page.goto(`${PHOTOS}/foto_3_4`)
+  await expect(page.getByText('No encontramos esa foto')).toBeVisible()
+})
+
 for (const name of ['Sofía', 'Marta'] as const) {
   test(`${name} no ve fotos ni con el enlace directo`, async ({ page }) => {
     await enter(page, name)

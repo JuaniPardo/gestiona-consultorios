@@ -70,7 +70,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       if (current && hasContent(current) && prefill.patient && current.patient?.id !== prefill.patient.id) {
         return setConflict({ date, prefill })
       }
-      const next = current && hasContent(current) ? { ...current, ...(current.uncertain ? {} : prefill) } : createDraft(date, prefill)
+      const next = current && hasContent(current) ? { ...current, ...(current.uncertain ? {} : { ...(prefill.patient && { followUpId: undefined }), ...prefill }) } : createDraft(date, prefill)
       store(next, true)
     },
     [location.search, state.draft, store, tz],

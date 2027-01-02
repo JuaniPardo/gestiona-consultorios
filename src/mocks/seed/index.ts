@@ -27,6 +27,8 @@ export async function resetDemo(): Promise<void> {
     await db.initialSummaries.bulkAdd(data.initialSummaries)
     await db.clinicalAlerts.bulkAdd(data.clinicalAlerts)
     await db.planRevisions.bulkAdd(data.planRevisions)
+    await db.procedureTemplates.bulkAdd(data.procedureTemplates)
+    await db.followUps.bulkAdd(data.followUps)
     const photoSeed = buildPhotoSeed(data)
     await db.photos.bulkAdd(photoSeed.photos)
     await db.photoFiles.bulkAdd(photoSeed.photoFiles)

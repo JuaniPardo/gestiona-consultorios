@@ -1,6 +1,6 @@
 import { enter, expect, isPhone, openNav, sheet, test } from './demo'
 
-/** Recorridos de la sección 16 de la guía que la demo ya cubre. U09 llega con el registro de la consulta. */
+/** Recorridos de la sección 16 de la guía. */
 
 test('U01 · al entrar se ve a quién atiende hoy', async ({ page }) => {
   await enter(page)
@@ -150,9 +150,50 @@ test('U08 · volver del chat con la app cerrada y terminar la reserva', async ({
   await expect(page.getByRole('heading', { name: 'Miércoles 13 de enero' })).toBeVisible()
 })
 
+test('U09 · registrar una visita, dejar un control sin fecha de turno y retomarlo', async ({ page }) => {
+  await enter(page)
+  await page.goto('/o/corvera/pacientes/pat_001')
+  await page.getByRole('button', { name: 'Registrar consulta' }).click()
+  await page.getByLabel('Motivo').fill('Control de labios')
+  await page.getByRole('button', { name: 'Agregar Peeling' }).click()
+  await page.getByRole('button', { name: 'Rostro', exact: true }).click()
+  await expect(page.getByText(/^Borrador de Patricia, guardado/)).toBeVisible()
+
+  // Se cierra la app a mitad de camino y se retoma desde Pendientes.
+  await page.goto('/')
+  await openNav(page, 'Pendientes')
+  await page.getByRole('link', { name: 'Seguir con la consulta de María Fernández' }).click()
+  await expect(page.getByLabel('Motivo')).toHaveValue('Control de labios')
+  await expect(page.getByRole('button', { name: 'Rostro', exact: true })).toHaveAttribute('aria-pressed', 'true')
+
+  await page.getByRole('button', { name: 'Cerrar consulta' }).click()
+  await sheet(page).getByLabel('Dejar seguimiento').check()
+  await sheet(page).getByLabel('Para qué').fill('Ver cómo quedó el labio')
+  await sheet(page).getByRole('button', { name: '1 mes' }).click()
+  await sheet(page).getByRole('button', { name: 'Dejar seguimiento y cerrar' }).click()
+  await expect(page.getByText('Consulta cerrada')).toBeVisible()
+  await expect(page.getByText('Ver cómo quedó el labio').first()).toBeVisible()
+
+  await openNav(page, 'Pendientes')
+  const item = page.getByRole('listitem').filter({ hasText: 'Control: Ver cómo quedó el labio' })
+  await expect(item).toContainText('María Fernández')
+  await item.getByRole('button', { name: 'Agendar a María Fernández' }).click()
+  await sheet(page).getByRole('group', { name: 'Horarios libres' }).getByRole('button').last().click()
+  await sheet(page).getByRole('button', { name: /^Agendar/ }).click()
+  const anyway = sheet(page).getByRole('button', { name: 'Agendar igual' })
+  await expect(page.getByText('Turno guardado').or(anyway)).toBeVisible()
+  if (await anyway.isVisible()) await anyway.click()
+  await expect(page.getByText('Turno guardado')).toBeVisible()
+  await openNav(page, 'Pendientes')
+  await expect(page.getByText('Consultas sin cerrar')).toBeHidden()
+  await expect(page.getByText('Ver cómo quedó el labio')).toBeHidden()
+  await page.getByRole('button', { name: 'Con turno', exact: true }).click()
+  await expect(page.getByText('Ver cómo quedó el labio')).toBeVisible()
+})
+
 test('nada se sale del ancho de la pantalla', async ({ page }) => {
   await enter(page)
-  for (const path of ['agenda', 'agenda/disponibilidad', 'agenda/semana?vista=lista', 'agenda/completar?fecha=2027-01-11', 'pacientes', 'pacientes/pat_001', 'mas']) {
+  for (const path of ['agenda', 'agenda/disponibilidad', 'agenda/semana?vista=lista', 'agenda/completar?fecha=2027-01-11', 'pacientes', 'pacientes/pat_001', 'pendientes', 'mas']) {
     await page.goto(`/o/corvera/${path}`)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByRole('main').getByRole('status', { name: /Cargando|Abriendo/ })).toHaveCount(0)

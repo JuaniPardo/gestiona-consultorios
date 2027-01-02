@@ -5,7 +5,9 @@ import { useBooking } from '@/modules/agenda/booking/BookingProvider'
 import { useAppointments } from '@/modules/agenda/service'
 import type { Patient } from '@/modules/patients/types'
 import { useNow } from '@/shared/useNow'
-import { formatElapsed, formatHistoryInstant } from '../domain/labels'
+import { isPending, KIND_LABELS } from '@/modules/followups/domain/followups'
+import type { FollowUpView } from '@/modules/followups/types'
+import { formatElapsed, formatHistoryDate, formatHistoryInstant } from '../domain/labels'
 import type { ClinicalRecord, PlanStep } from '../types'
 import classes from './clinical.module.css'
 import { Facts } from './Facts'
@@ -59,7 +61,8 @@ export function RecordSummary({
 
       <section className={classes.block}>
         <h2>Lo que sigue</h2>
-        <NextAppointment patient={patient} />
+        <NextAppointment patient={patient} followUp={record.followUps.find(isPending)} />
+        <FollowUps followUps={record.followUps.filter(isPending)} />
         {onOpenPlan && (
           <>
             <Pending steps={steps} />
@@ -70,6 +73,21 @@ export function RecordSummary({
         )}
       </section>
     </>
+  )
+}
+
+function FollowUps({ followUps }: { followUps: FollowUpView[] }) {
+  const { organization } = useOrganization()
+  if (!followUps.length) return null
+  return (
+    <div className={classes.surface} style={{ marginBottom: 8 }}>
+      <Facts
+        items={followUps.map((f) => [
+          `${KIND_LABELS[f.kind]}, ${f.interrupted ? 'se cayó el turno' : `para el ${formatHistoryDate(f.reviewOn, organization.timezone).toLowerCase()}`}`,
+          <span key={f.id}>{f.reason}</span>,
+        ])}
+      />
+    </div>
   )
 }
 
@@ -93,7 +111,8 @@ function Pending({ steps }: { steps: PlanStep[] }) {
   )
 }
 
-export function NextAppointment({ patient }: { patient: Patient }) {
+/** `followUp`: pendiente que queda resuelto al agendar desde acá. */
+export function NextAppointment({ patient, followUp }: { patient: Patient; followUp?: FollowUpView }) {
   const { organization, can } = useOrganization()
   const { openBooking } = useBooking()
   const tz = organization.timezone
@@ -102,7 +121,7 @@ export function NextAppointment({ patient }: { patient: Patient }) {
   const { data, error } = useAppointments({ from: dayRange(from, tz).from, to: dayRange(addDays(from, 365), tz).from, patientId: patient.id })
   if (error) return <Text mb="sm">No pudimos consultar sus próximos turnos.</Text>
   if (!data) return <Text mb="sm" c="dimmed">Buscando su próximo turno…</Text>
-  const next = data.find((a) => a.end > now && a.attention !== 'attended' && a.attention !== 'no_show')
+  const next = data.find((a) => a.end > now && (a.attention === 'scheduled' || a.attention === 'waiting'))
   return (
     <div className={classes.next}>
       <Text>
@@ -115,7 +134,7 @@ export function NextAppointment({ patient }: { patient: Patient }) {
           variant="light"
           onClick={() => {
             const { id, firstName, lastName, phone } = patient
-            openBooking({ patient: { id, firstName, lastName, phone } })
+            openBooking({ patient: { id, firstName, lastName, phone }, followUpId: followUp?.id })
           }}
         >
           Agendar

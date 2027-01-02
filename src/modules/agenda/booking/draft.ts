@@ -16,6 +16,8 @@ export interface BookingDraft {
   text: string
   patient: PatientRef | null
   serviceId: string | null
+  /** Pendiente que se resuelve con este turno. Solo vale para esa paciente. */
+  followUpId?: string
   note: string
   contactPreference: ContactPreference | null
   /** Alta de paciente a medio escribir, si estaba abierta. */
@@ -25,7 +27,7 @@ export interface BookingDraft {
 }
 
 export type BookingPrefill = Partial<
-  Pick<BookingDraft, 'date' | 'time' | 'durationMin' | 'professionalId' | 'patient' | 'serviceId'>
+  Pick<BookingDraft, 'date' | 'time' | 'durationMin' | 'professionalId' | 'patient' | 'serviceId' | 'followUpId'>
 >
 
 export const createDraft = (date: LocalDate, prefill: BookingPrefill = {}): BookingDraft => ({

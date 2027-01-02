@@ -20,6 +20,8 @@ export const photosApi = {
     request<ImageDecision>(`${patient(orgId, patientId)}/image-decisions`, { method: 'POST', body, idempotencyKey }),
   copy: (orgId: string, patientId: string, photoId: string, use: ImageUse, idempotencyKey: string) =>
     request<PhotoCopy>(`${patient(orgId, patientId)}/photos/${photoId}/copies`, { method: 'POST', body: { use }, idempotencyKey }),
+  void: (orgId: string, patientId: string, photoId: string, reason: string) =>
+    request<void>(`${patient(orgId, patientId)}/photos/${photoId}/void`, { method: 'POST', body: { reason } }),
   copyImage: (orgId: string, patientId: string, copyId: string, signal?: AbortSignal) =>
     requestFile(`${patient(orgId, patientId)}/photo-copies/${copyId}/image`, { signal }),
   createLink: (orgId: string, patientId: string, encounterId: string, idempotencyKey: string) =>
@@ -39,6 +41,8 @@ export function usePhotoRecord(patientId: string, { live = false } = {}) {
     queryKey: orgKeys.photos(organization.id, patientId),
     queryFn: ({ signal }) => photosApi.record(organization.id, patientId, signal),
     enabled: can('clinical_photos.read'),
+    // El nombre de la visita cambia al escribir la consulta o corregirla.
+    staleTime: 0,
     refetchInterval: live ? 2000 : false,
   })
 }
@@ -90,6 +94,11 @@ export const useDecide = (patientId: string) =>
 export const useCopyPhoto = (patientId: string) =>
   usePhotoMutation(patientId, (orgId, v: { photoId: string; use: ImageUse; idempotencyKey: string }) =>
     photosApi.copy(orgId, patientId, v.photoId, v.use, v.idempotencyKey),
+  )
+
+export const useVoidPhoto = (patientId: string) =>
+  usePhotoMutation(patientId, (orgId, v: { photoId: string; reason: string }) =>
+    photosApi.void(orgId, patientId, v.photoId, v.reason),
   )
 
 export const useCreateCaptureLink = (patientId: string) =>

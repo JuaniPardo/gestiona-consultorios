@@ -3,7 +3,17 @@ import type { OrganizationRole, User } from '@/core/auth/types'
 import type { Organization } from '@/core/organization/types'
 import type { Appointment, CalendarEvent, CalendarSource } from '@/modules/agenda/types'
 import type { Professional, Service } from '@/modules/catalog/types'
-import type { AccessGrant, ClinicalAlert, Encounter, InitialSummary, PlanRevision } from '@/modules/clinical/types'
+import type {
+  AccessGrant,
+  ClinicalAlert,
+  Encounter,
+  EncounterAmendment,
+  EncounterDraft,
+  InitialSummary,
+  PlanRevision,
+  ProcedureTemplate,
+} from '@/modules/clinical/types'
+import type { FollowUp } from '@/modules/followups/types'
 import type { Patient } from '@/modules/patients/types'
 import type { CaptureLink, ImageDecision, Photo, PhotoCopy } from '@/modules/photos/types'
 import type { GoogleEvent } from '@/modules/reconciliation/types'
@@ -71,6 +81,10 @@ export class DemoDatabase extends Dexie {
   clinicalAlerts!: EntityTable<ClinicalAlert, 'id'>
   planRevisions!: EntityTable<PlanRevision, 'id'>
   accessGrants!: EntityTable<AccessGrant, 'id'>
+  encounterDrafts!: EntityTable<EncounterDraft, 'id'>
+  encounterAmendments!: EntityTable<EncounterAmendment, 'id'>
+  procedureTemplates!: EntityTable<ProcedureTemplate, 'id'>
+  followUps!: EntityTable<FollowUp, 'id'>
   googleEvents!: EntityTable<GoogleEvent, 'id'>
   eventClassifications!: EntityTable<EventClassificationRow, 'eventId'>
   photos!: EntityTable<Photo, 'id'>
@@ -109,7 +123,15 @@ export class DemoDatabase extends Dexie {
       planRevisions: 'id, [organizationId+patientId]',
       accessGrants: 'id, [organizationId+patientId]',
     })
-    // Fotografías. La versión 4 es del registro de la consulta.
+    // Registro de la consulta.
+    this.version(4).stores({
+      encounterDrafts: 'id, organizationId, [organizationId+patientId]',
+      // `&`: la base misma impide dos correcciones con el mismo número.
+      encounterAmendments: 'id, [organizationId+patientId], &[encounterId+number]',
+      procedureTemplates: 'id, organizationId',
+      followUps: 'id, organizationId, [organizationId+patientId]',
+    })
+    // Fotografías.
     this.version(5).stores({
       photos: 'id, [organizationId+patientId], encounterId',
       photoFiles: 'photoId, organizationId',

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ApiError, authToken, request } from '@/core/http/client'
+import { clinicalApi } from '@/modules/clinical/service'
 import { photosApi } from '@/modules/photos/service'
 import type { DecisionInput } from '@/modules/photos/schemas'
 import { db } from './db'
@@ -48,6 +49,7 @@ describe('quién accede', () => {
       () => photosApi.confirm(ORG, link.id),
       () => photosApi.createLink(ORG, MARIA, visit!.id, 'l2'),
       () => decide({}, 'd1'),
+      () => photosApi.void(ORG, MARIA, PHOTO, 'Error'),
     ]) {
       expect((await failure(attempt())).code).toBe('permission_denied')
     }
@@ -162,5 +164,56 @@ describe('captura desde el celular', () => {
   it('no vincula la visita de otra paciente', async () => {
     const foreign = await anotherPatient()
     expect((await failure(photosApi.createLink(ORG, MARIA, foreign.id, 'l1'))).code).toBe('not_found')
+  })
+
+  it('en una consulta abierta la foto conserva su visita al cerrarla, y ya no se puede descartar', async () => {
+    const draft = await clinicalApi.startEncounter(ORG, MARIA)
+    expect((await visitsOf(MARIA))[0]).toMatchObject({ id: draft.id, open: true })
+    const link = await photosApi.createLink(ORG, MARIA, draft.id, 'l1')
+    await photosApi.confirm(ORG, link.id)
+    await shoot(link.id, draft.id, 'f1')
+    expect((await failure(clinicalApi.discardEncounter(ORG, MARIA, draft.id))).code).toBe('validation')
+    const saved = await clinicalApi.saveDraft(ORG, MARIA, draft.id, { version: 1, content: { ...draft.content, reason: 'Control' } })
+    await clinicalApi.closeEncounter(ORG, MARIA, draft.id, {
+      version: saved.version, outcome: { type: 'on_demand' }, completedStepIds: [], resolvedFollowUpIds: [],
+    })
+    const { visits, photos } = await photosApi.record(ORG, MARIA)
+    expect(visits[0]).toMatchObject({ id: draft.id, open: false, reason: 'Control' })
+    expect(photos.filter((p) => p.encounterId === draft.id)).toHaveLength(1)
+  })
+
+  it('no guarda en una consulta que se descartó mientras tanto', async () => {
+    const draft = await clinicalApi.startEncounter(ORG, MARIA)
+    const link = await photosApi.createLink(ORG, MARIA, draft.id, 'l1')
+    await photosApi.confirm(ORG, link.id)
+    await clinicalApi.discardEncounter(ORG, MARIA, draft.id)
+    expect((await failure(shoot(link.id, draft.id, 'f1'))).code).toBe('not_found')
+    expect(await db.photos.count()).toBe(12)
+  })
+})
+
+describe('anular una foto', () => {
+  it('deja constancia y corta la imagen, las copias ya pedidas y las nuevas', async () => {
+    const copy = await photosApi.copy(ORG, MARIA, PHOTO, 'teaching', 'c1')
+    expect((await failure(photosApi.void(ORG, MARIA, PHOTO, ' '))).code).toBe('validation')
+    await photosApi.void(ORG, MARIA, PHOTO, 'Era de otra visita')
+    await photosApi.void(ORG, MARIA, PHOTO, 'Era de otra visita')
+    for (const attempt of [
+      () => photosApi.file(ORG, MARIA, PHOTO, 'original'),
+      () => photosApi.file(ORG, MARIA, PHOTO, 'thumbnail'),
+      () => photosApi.copyImage(ORG, MARIA, copy.id),
+      () => photosApi.copy(ORG, MARIA, PHOTO, 'teaching', 'c2'),
+    ]) {
+      expect((await failure(attempt())).code).toBe('not_found')
+    }
+    const { photos, voidedPhotos } = await photosApi.record(ORG, MARIA)
+    expect(photos).toHaveLength(11)
+    expect(voidedPhotos).toMatchObject([{ id: PHOTO, voided: { reason: 'Era de otra visita', authorName: 'Patricia' } }])
+    expect(await db.photoFiles.get(PHOTO)).toBeDefined()
+  })
+
+  it('no anula la foto de otra paciente', async () => {
+    const { patientId } = await anotherPatient()
+    expect((await failure(photosApi.void(ORG, patientId, PHOTO, 'Error'))).code).toBe('not_found')
   })
 })

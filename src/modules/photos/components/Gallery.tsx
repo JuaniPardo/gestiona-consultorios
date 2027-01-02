@@ -6,7 +6,7 @@ import { useOrganization } from '@/core/auth/SessionProvider'
 import clinical from '@/modules/clinical/components/clinical.module.css'
 import { formatElapsed, formatHistoryInstant } from '@/modules/clinical/domain/labels'
 import { Chip, ChipGroup } from '@/shared/Chip'
-import { VIEW_LABELS, visitTitle, ZONE_LABELS } from '../domain/labels'
+import { photoLabel, VIEW_LABELS, visitTitle, ZONE_LABELS } from '../domain/labels'
 import { PHOTO_ZONES, type PhotoRecord, type PhotoVisit, type PhotoZone } from '../types'
 import { CaptureSheet } from './CaptureSheet'
 import { PhotoImage } from './PhotoImage'
@@ -29,7 +29,12 @@ export function Gallery({ patientId, record }: { patientId: string; record: Phot
   return (
     <>
       {onlyVisit ? (
-        <div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {onlyVisit.open && (
+            <Button component={Link} to={`/o/${organization.slug}/pacientes/${patientId}/consulta/${onlyVisit.id}`}>
+              Volver a la consulta
+            </Button>
+          )}
           <Button variant="default" onClick={() => setParams({}, { replace: true })}>
             Ver las fotos de todas las visitas
           </Button>
@@ -61,6 +66,7 @@ export function Gallery({ patientId, record }: { patientId: string; record: Phot
                 <h2>{visitTitle(visit)}</h2>
                 <span className={clinical.muted}>
                   {formatHistoryInstant(visit.occurredAt, tz)}, {formatElapsed(visit.occurredAt, tz)}
+                  {visit.open && '. Consulta sin cerrar'}
                 </span>
               </div>
               {can('clinical_photos.write') && (
@@ -89,6 +95,23 @@ export function Gallery({ patientId, record }: { patientId: string; record: Phot
           </section>
         )
       })}
+
+      {record.voidedPhotos.length > 0 && (
+        <section className={classes.visit}>
+          <h2 style={{ fontFamily: 'inherit', fontSize: 17, margin: 0 }}>Fotos anuladas</h2>
+          <ul className={clinical.list}>
+            {record.voidedPhotos.map((photo) => (
+              <li key={photo.id} style={{ padding: '8px 0' }}>
+                <strong>{photoLabel(photo)}</strong>
+                <div>Motivo: {photo.voided.reason}</div>
+                <div className={clinical.muted}>
+                  La anuló {photo.voided.authorName}, {formatHistoryInstant(photo.voided.at, tz).toLowerCase()}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <CaptureSheet patientId={patientId} visit={capturing} record={record} onClose={() => setCapturing(null)} />
     </>

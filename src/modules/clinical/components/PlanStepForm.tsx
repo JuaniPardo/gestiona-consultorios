@@ -15,6 +15,7 @@ export interface PlanStepDraft {
 
 interface PlanStepFormProps {
   patientId: string
+  encounterId?: string
   baseRevision: number
   /** Con paso edita; sin paso agrega. */
   step?: PlanStep
@@ -25,7 +26,7 @@ interface PlanStepFormProps {
 }
 
 /** Lo escrito queda solo en memoria: es clínico y no va a los borradores del dispositivo. */
-export function PlanStepForm({ patientId, baseRevision, step, draft, onDraft, onDone }: PlanStepFormProps) {
+export function PlanStepForm({ patientId, encounterId, baseRevision, step, draft, onDraft, onDone }: PlanStepFormProps) {
   const [values, setValues] = useState(
     draft?.values ?? { title: step?.title ?? '', timeframe: step?.timeframe ?? '', note: step?.note ?? '' },
   )
@@ -58,6 +59,7 @@ export function PlanStepForm({ patientId, baseRevision, step, draft, onDraft, on
     save.mutate(
       {
         baseRevision,
+        encounterId,
         idempotencyKey: idempotencyKey.current,
         change: step
           ? { type: 'edit', stepId: step.id, ...values }

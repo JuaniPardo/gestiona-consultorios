@@ -3,7 +3,9 @@ import { Navigate, Route, Routes } from 'react-router'
 import { useSession } from '@/core/auth/SessionProvider'
 import { AgendaPage } from '@/modules/agenda/pages/AgendaPage'
 import { AvailabilityPage } from '@/modules/agenda/pages/AvailabilityPage'
+import { ConsultationPage } from '@/modules/clinical/consultation/ConsultationPage'
 import { PatientRecordPage } from '@/modules/clinical/PatientRecordPage'
+import { PendingPage } from '@/modules/followups/pages/PendingPage'
 import { PatientsPage } from '@/modules/patients/pages/PatientsPage'
 import { CapturePage } from '@/modules/photos/pages/CapturePage'
 import { PhotoPage } from '@/modules/photos/pages/PhotoPage'
@@ -44,6 +46,8 @@ export function AppRoutes() {
         <Route path="captura/:linkId" element={<CapturePage />} />
         <Route path="agenda/semana" element={<Suspense fallback={<LoadingState />}><WeekPage /></Suspense>} />
         <Route path="agenda/completar" element={<ReconciliationPage />} />
+        <Route path="pacientes/:patientId/consulta/:encounterId" element={<ConsultationPage />} />
+        <Route path="pendientes" element={<PendingPage />} />
         <Route path="mas" element={<MorePage />} />
       </Route>
       <Route path="/instituciones" element={<OrganizationsPage />} />
