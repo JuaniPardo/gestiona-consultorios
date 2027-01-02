@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { hasPlatformPermission } from '@/core/auth/permissions'
 import type { Session, User } from '@/core/auth/types'
 import type { DemoAccess } from '@/app/demo'
+import type { PlatformOrganization } from '@/modules/platform/types'
 import { db, DEFAULT_SETTINGS, getSettings } from '../db'
 import { resetDemo } from '../seed'
 import { DEMO_USERS } from '../seed/build'
@@ -55,7 +56,16 @@ export const sessionHandlers = [
       if (!hasPlatformPermission(user.platformRole, 'platform.organizations.manage')) {
         throw new HttpProblem('permission_denied', 'No tenés permiso para ver o hacer esto')
       }
-      return db.organizations.toArray()
+      const [organizations, memberships, users] = await Promise.all([
+        db.organizations.toArray(), db.memberships.toArray(), db.users.toArray(),
+      ])
+      return organizations.map(({ id, slug, name, status }): PlatformOrganization => ({
+        id, slug, name, status,
+        // Las cuentas de la demo no tienen correo.
+        owners: memberships
+          .filter((m) => m.organizationId === id && m.roles.includes('OWNER'))
+          .map((m) => ({ name: users.find((u) => u.id === m.userId)!.name, email: '' })),
+      }))
     }),
   ),
 

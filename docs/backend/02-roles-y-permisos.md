@@ -68,6 +68,9 @@ registro. Esta política debe confirmarla la médica titular antes de sumar otra
 | Entra con Google una cuenta que nadie invitó | 403, y no queda registrada en la app |
 | Se usa una invitación vencida, cancelada, o de quien ya no es titular | Rechazada |
 | Un titular se suspende a sí mismo | Rechazado: siempre queda alguien que administre |
+| El super admin se invita a un consultorio que creó | Rechazado: nadie acepta una invitación que emitió |
+| El super admin suma una titular a un consultorio en marcha | La API y la base lo rechazan: solo invita mientras nadie lo administra |
+| Alguien se da el rol de super admin desde la app | Ningún usuario de la app puede escribirlo; se asigna desde la base |
 | El super admin consulta pacientes | Su usuario de base no tiene permiso sobre esas tablas |
 | Recepción abre una foto por enlace directo | La API verifica rol y relación antes de entregar una dirección, que vence en un minuto |
 | Alguien pide un recurso de otra institución | Responde igual que si no existiera |

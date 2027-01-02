@@ -3,10 +3,9 @@ import { getConnInfo } from '@hono/node-server/conninfo'
 import { Hono } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { z } from 'zod'
-import { hasPlatformPermission } from '@/core/auth/permissions'
 import type { Membership, Session } from '@/core/auth/types'
-import { HttpProblem, permissionDenied } from '@/core/http/problem'
-import { activeMembership, identify, listOrganizations } from '../access'
+import { HttpProblem } from '@/core/http/problem'
+import { activeMembership, identify } from '../access'
 import type { Tokens } from '../auth/provider'
 import { attemptLimiter } from '../auth/rateLimit'
 import { transaction, type Client } from '../db'
@@ -157,19 +156,6 @@ export function sessionRoutes({ pool, identity, config }: Deps) {
   routes.get('/session', async (c) => {
     const subject = await subjectOf(c, identity)
     return c.json(await transaction(pool, 'app_api', (db) => sessionOf(db, subject)))
-  })
-
-  routes.get('/platform/organizations', async (c) => {
-    const subject = await subjectOf(c, identity)
-    return c.json(
-      await transaction(pool, 'app_platform', async (db) => {
-        await identify(db, subject)
-        const { rows } = await db.query<{ ok: boolean }>('SELECT is_super_admin() AS ok')
-        const role = rows[0]?.ok ? ('SUPER_ADMIN' as const) : undefined
-        if (!hasPlatformPermission(role, 'platform.organizations.manage')) throw permissionDenied()
-        return listOrganizations(db)
-      }),
-    )
   })
 
   return routes

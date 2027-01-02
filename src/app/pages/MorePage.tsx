@@ -12,7 +12,7 @@ import { useDemoSettings, useResetDemo, useUpdateDemoSettings, type DemoSettings
 const FAMILY_SOURCE = 'cal_family'
 
 export function MorePage() {
-  const { signOut } = useSession()
+  const { session, signOut } = useSession()
   const { can, organization } = useOrganization()
   const [templatesOpen, setTemplatesOpen] = useState(false)
 
@@ -40,6 +40,14 @@ export function MorePage() {
         <Section title="Google Calendar" description="Ver los turnos en el calendario de tu teléfono.">
           <Button variant="default" component={Link} to={`/o/${organization.slug}/google-calendar`}>
             Ver la conexión
+          </Button>
+        </Section>
+      )}
+
+      {session?.user.platformRole && (
+        <Section title="Administración general" description="Crear consultorios e invitar a su titular.">
+          <Button variant="default" component={Link} to="/plataforma">
+            Ver los consultorios
           </Button>
         </Section>
       )}

@@ -92,11 +92,3 @@ export async function authorize(
   if (!membership || !canIn(membership.organization, membership.roles, permission)) throw permissionDenied()
   return { db, requestId: request.requestId, userId, ...membership }
 }
-
-export async function listOrganizations(db: Client): Promise<Organization[]> {
-  const { rows } = await db.query<OrganizationRow>(
-    `SELECT ${ORGANIZATION} FROM organizations o
-     LEFT JOIN organization_branding b ON b.organization_id = o.id ORDER BY o.name, o.id`,
-  )
-  return rows.map(toOrganization)
-}

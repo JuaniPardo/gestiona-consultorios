@@ -7,10 +7,11 @@ import { readDraft, writeDraft } from '@/core/drafts'
 import { dayRange, formatLongDate, isLocalDate, localDateOf, localTimeOf, minutesBetween, overlaps, startOfWeek, today, weekdayOf, type LocalDate } from '@/core/time'
 import { ReconnectNotice } from '@/modules/calendar/ReconnectNotice'
 import { Page } from '@/shared/Page'
-import { EmptyState, ErrorState, LoadingState } from '@/shared/states'
+import { EmptyState, ErrorState } from '@/shared/states'
 import { useNow } from '@/shared/useNow'
 import { useBooking } from '../booking/BookingProvider'
 import { draftName } from '../booking/draft'
+import { AgendaLoading } from '../components/AgendaLoading'
 import { AgendaTabs } from '../components/AgendaTabs'
 import { AppointmentSheet } from '../components/AppointmentSheet'
 import { DateButton } from '../components/DateButton'
@@ -139,7 +140,7 @@ export function AgendaPage() {
             }}
           />
         ) : !appointments.data || !professional ? (
-          <LoadingState label="Cargando la agenda" />
+          <AgendaLoading label="Cargando la agenda" />
         ) : items.length ? (
           <DayTimeline
             items={items}

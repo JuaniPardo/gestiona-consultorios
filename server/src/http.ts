@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto'
 import type { Context } from 'hono'
 import type { z } from 'zod'
-import type { Permission } from '@/core/auth/permissions'
-import { HttpProblem } from '@/core/http/problem'
+import { hasPlatformPermission, type Permission, type PlatformPermission } from '@/core/auth/permissions'
+import { HttpProblem, permissionDenied } from '@/core/http/problem'
 import type { IdentityProvider } from './auth/provider'
-import { authorize, type Access } from './access'
+import { authorize, identify, type Access } from './access'
 import type { Config } from './config'
 import { isUuid, transaction, type Pool } from './db'
 import type { CalendarSync } from './google/sync'
@@ -48,6 +48,24 @@ export const forOrganization =
     const subject = await subjectOf(c, identity)
     const request = { subject, organizationId: c.req.param('orgId') ?? '', requestId: c.get('requestId') }
     const result = await transaction(pool, 'app_api', async (db) => handler(await authorize(db, request, permission), c))
+    return result === undefined ? c.body(null, 204) : c.json(result as object, status)
+  }
+
+/** Quien administra la plataforma. No trae una organización: ese rol no entra a ninguna. */
+export interface PlatformAccess extends Pick<Access, 'db' | 'requestId' | 'userId'> {}
+
+/** Como `forOrganization`, para la administración general. Usa otro usuario de base, sin permiso sobre turnos ni pacientes. */
+export const forPlatform =
+  ({ pool, identity }: Deps) =>
+  (permission: PlatformPermission, handler: (access: PlatformAccess, c: Ctx) => Promise<unknown>, status: 200 | 201 = 200) =>
+  async (c: Ctx): Promise<Response> => {
+    const subject = await subjectOf(c, identity)
+    const result = await transaction(pool, 'app_platform', async (db) => {
+      const userId = await identify(db, subject)
+      const { rows } = await db.query<{ ok: boolean }>('SELECT is_super_admin() AS ok')
+      if (!hasPlatformPermission(rows[0]?.ok ? 'SUPER_ADMIN' : undefined, permission)) throw permissionDenied()
+      return handler({ db, requestId: c.get('requestId'), userId }, c)
+    })
     return result === undefined ? c.body(null, 204) : c.json(result as object, status)
   }
 
@@ -99,7 +117,7 @@ export async function createOnce({ db, organization, userId }: Access, c: Ctx, b
 
 /** Deja constancia en la misma transacción: si no se guarda el cambio, tampoco el registro. */
 export async function audit(
-  { db, organization, userId, requestId }: Access,
+  { db, organization, userId, requestId }: PlatformAccess & { organization: { id: string } },
   action: string,
   resource: { type: string; id: string },
   changes: Record<string, unknown> = {},
