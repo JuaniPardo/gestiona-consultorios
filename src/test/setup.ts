@@ -25,3 +25,7 @@ vi.stubGlobal(
 Element.prototype.scrollIntoView = () => {}
 URL.createObjectURL = () => 'blob:prueba'
 URL.revokeObjectURL = () => {}
+// Sin medidas, todo queda fuera de la pantalla y Mantine oculta los menús apenas los ubica.
+Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1024 })
+Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 768 })
+Element.prototype.getBoundingClientRect = () => new DOMRect(100, 100, 100, 40)
