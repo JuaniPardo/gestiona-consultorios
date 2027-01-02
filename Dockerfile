@@ -13,5 +13,6 @@ COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules/ ./node_modules/
 COPY --from=build /app/dist-app/ ./dist-app/
 COPY --from=build /app/dist-server/ ./dist-server/
+COPY server/certs/ ./server/certs/
 USER node
 CMD ["node", "dist-server/index.js"]

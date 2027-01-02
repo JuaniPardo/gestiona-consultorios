@@ -70,6 +70,22 @@ apagarse. En un servicio que crea y apaga instancias, como Cloud Run:
 - **Tareas de fondo.** Hoy no hay. La futura sincronización con Google no debe depender de un proceso siempre encendido: necesita
   un disparador programado o una instancia con procesador asignado siempre.
 
+## Versión de prueba en la nube
+
+`scripts/publicar-prueba.sh` carga los datos ficticios en un proyecto de Supabase y publica la app en Cloud Run, para abrirla
+desde varios equipos. Se corre en Google Cloud Shell, con un proyecto de Google que tenga facturación:
+
+```bash
+git clone https://github.com/JuaniPardo/gestiona-consultorios.git && bash gestiona-consultorios/scripts/publicar-prueba.sh
+```
+
+- Pide las claves en la terminal sin mostrarlas. La conexión de la API queda en Secret Manager; la contraseña de la base y la
+  clave secreta de Supabase no se guardan.
+- La app corre con una cuenta de servicio que solo puede leer ese secreto, y con una sola instancia como máximo.
+- La conexión a la base comprueba el certificado de Supabase (`server/certs`). Es público y vence el 26 de abril de 2031.
+- Se puede repetir para publicar una versión nueva: aplica las migraciones que falten y no toca los datos.
+- La dirección es pública, con ingreso. **Solo datos ficticios.**
+
 ## Falta antes de usarla con datos reales
 
 - Segundo factor para titulares y médicos, recuperar la contraseña y cierre por inactividad.
