@@ -1,0 +1,11 @@
+.state {
+  min-height: 200px;
+  padding: 32px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  text-wrap: balance;
+}

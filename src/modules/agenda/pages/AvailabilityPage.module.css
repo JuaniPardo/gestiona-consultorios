@@ -1,0 +1,33 @@
+.filters,
+.results {
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.results {
+  margin-top: 24px;
+}
+
+.results h2 {
+  margin: 0 0 8px;
+  font-family: var(--mantine-font-family);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.bar {
+  position: sticky;
+  bottom: calc(60px + env(safe-area-inset-bottom) + 8px);
+  max-width: 720px;
+  margin-top: 16px;
+  border-radius: 10px;
+  background: var(--gc-background);
+}
+
+@media (min-width: 62em) {
+  .bar {
+    bottom: 16px;
+  }
+}

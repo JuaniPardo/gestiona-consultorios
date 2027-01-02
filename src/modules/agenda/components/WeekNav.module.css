@@ -1,0 +1,12 @@
+.nav {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+}
+
+.label {
+  margin: 0 8px;
+  font-family: var(--mantine-font-family);
+  font-size: 17px;
+  font-weight: 600;
+}

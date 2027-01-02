@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "gestiona-consultorios",
+  "compatibility_date": "2027-01-01",
+  "workers_dev": true,
+  // Cada pull request tiene su propia dirección para probar antes de fusionar.
+  "preview_urls": true,
+  "previews": {},
+  "assets": {
+    "directory": "./dist",
+    // Las rutas como /o/corvera/agenda las resuelve la aplicación.
+    "not_found_handling": "single-page-application"
+  }
+}
