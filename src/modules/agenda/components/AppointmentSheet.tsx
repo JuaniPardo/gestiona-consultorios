@@ -1,10 +1,11 @@
-import { Alert, Anchor, Button, Group, NativeSelect, Text, Textarea } from '@mantine/core'
+import { Alert, Anchor, Button, Group, NativeSelect, Text, Textarea, TextInput } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useOrganization } from '@/core/auth/SessionProvider'
 import { useDraft } from '@/core/drafts'
 import { isApiError } from '@/core/http/client'
+import { currencySymbol, formatMoney, parseMoney } from '@/core/money'
 import { addMinutes, formatLongDate, formatRelativeDate, localDateOf, localTimeOf, minutesBetween, toInstant, today, type LocalDate } from '@/core/time'
 import { formatPhone } from '@/core/text'
 import { useServices } from '@/modules/catalog/service'
@@ -22,6 +23,7 @@ import type { AppointmentPatch } from '../schemas'
 import { useUpdateAppointment } from '../service'
 import type { AppointmentView } from '../types'
 import classes from './AppointmentSheet.module.css'
+import { DepositMark } from './DepositMark'
 import { SaveIssue } from './SaveIssue'
 import { SlotPicker, type SlotValue } from './SlotPicker'
 
@@ -56,7 +58,7 @@ interface EditDraft {
   newPatient?: Partial<PatientInput>
 }
 
-type Mode = 'view' | 'move' | 'edit' | 'new-patient' | 'cancel' | 'retake'
+type Mode = 'view' | 'move' | 'edit' | 'new-patient' | 'cancel' | 'retake' | 'deposit'
 
 function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onClose: () => void; onMoved?: (date: LocalDate) => void }) {
   const { organization, can, draftKey } = useOrganization()
@@ -98,6 +100,8 @@ function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onCl
       },
     )
 
+  const [amount, setAmount] = useState('')
+  const [amountError, setAmountError] = useState<string>()
   const canWrite = can('appointments.write')
   const followUp = useFollowUps().data?.find((f) => f.appointmentId === current.id)
   const date = localDateOf(current.start, tz)
@@ -192,6 +196,67 @@ function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onCl
           go('edit')
         }}
       />
+    )
+  }
+
+  const deposited = current.deposit === 'received'
+  const openDeposit = () => {
+    setAmount(current.depositAmountCents ? String(current.depositAmountCents / 100).replace('.', ',') : '')
+    setAmountError(undefined)
+    go('deposit')
+  }
+  if (mode === 'deposit') {
+    const saveDeposit = () => {
+      const cents = amount.trim() ? parseMoney(amount) : null
+      if (amount.trim() && !cents) return setAmountError('Escribí solo el importe. Ej.: 150')
+      save({ deposit: 'received', depositAmountCents: cents }, () => setMode('view'))
+    }
+    return (
+      <form
+        className={classes.depositForm}
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          saveDeposit()
+        }}
+      >
+        <TextInput
+          label={`Monto de la seña (${currencySymbol(organization)})`}
+          description="Podés dejarlo vacío y completarlo después."
+          inputMode="decimal"
+          autoComplete="off"
+          maxLength={12}
+          data-autofocus
+          value={amount}
+          error={amountError}
+          onChange={(e) => {
+            setAmount(e.currentTarget.value)
+            setAmountError(undefined)
+            if (update.error) update.reset()
+          }}
+        />
+        {issue('Guardar igual', saveDeposit)}
+        <SheetFooter>
+          <Button type="submit" size="lg" loading={update.isPending}>
+            {deposited ? 'Guardar' : 'Marcar señado'}
+          </Button>
+          <Group grow gap="sm">
+            <Button variant="subtle" onClick={() => go('view')}>
+              Volver
+            </Button>
+            {deposited && (
+              <Button
+                variant="subtle"
+                color="danger"
+                disabled={update.isPending}
+                onClick={() => save({ deposit: 'pending' }, () => setMode('view'))}
+              >
+                Quitar la seña
+              </Button>
+            )}
+          </Group>
+        </SheetFooter>
+      </form>
     )
   }
 
@@ -290,7 +355,6 @@ function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onCl
   const cancelled = current.attention === 'cancelled'
   const open = current.attention === 'scheduled'
   const missing = missingLabel(current)
-  const deposited = current.deposit === 'received'
   return (
     <>
       <dl className={classes.facts}>
@@ -317,7 +381,8 @@ function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onCl
         <dt>Seña</dt>
         <dd className={classes.deposit}>
           <span>
-            {deposited ? 'Señado' : 'Sin seña'}
+            <DepositMark tone={deposited ? 'success' : 'neutral'} /> {deposited ? 'Señado' : 'Sin seña'}
+            {deposited && current.depositAmountCents && ` ${formatMoney(current.depositAmountCents, organization)}`}
             {deposited && current.depositRecordedAt && (
               <small>Anotado: {formatRelativeDate(localDateOf(current.depositRecordedAt, tz), tz).toLowerCase()}</small>
             )}
@@ -325,11 +390,10 @@ function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onCl
           {canWrite && !cancelled && (
             <Button
               variant={deposited ? 'subtle' : 'default'}
-              aria-label={deposited ? 'Quitar la seña' : undefined}
-              loading={update.isPending}
-              onClick={() => save({ deposit: deposited ? 'pending' : 'received' }, () => undefined)}
+              aria-label={deposited ? 'Cambiar la seña' : undefined}
+              onClick={openDeposit}
             >
-              {deposited ? 'Quitar' : 'Marcar señado'}
+              {deposited ? 'Cambiar' : 'Anotar seña'}
             </Button>
           )}
         </dd>

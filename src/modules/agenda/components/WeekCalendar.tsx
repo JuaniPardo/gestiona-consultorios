@@ -4,11 +4,13 @@ import interactionPlugin from '@fullcalendar/interaction'
 import FullCalendar from '@fullcalendar/react'
 import timeGridPlugin from '@fullcalendar/timegrid'
 import { useEffect, useRef } from 'react'
+import { useOrganization } from '@/core/auth/SessionProvider'
 import type { WorkingHours } from '@/core/organization/types'
 import { localDateOf, minutesBetween, weekdayOf, type Instant, type LocalDate } from '@/core/time'
 import { fromWallTime, toWallTime } from '../domain/calendarTime'
 import { appointmentTitle, depositTag, missingLabel, statusOf } from '../domain/labels'
 import type { AppointmentView, CalendarEventView } from '../types'
+import { DepositMark } from './DepositMark'
 import classes from './WeekCalendar.module.css'
 
 interface WeekCalendarProps {
@@ -26,17 +28,9 @@ interface WeekCalendarProps {
 /** En media hora entra una sola línea; la hora ya la dice la posición. */
 const isShort = (start: string, end: string) => minutesBetween(start, end) <= 30
 
-/** En la grilla no entra el texto: un signo lleno o vacío, explicado arriba. */
-function DepositMark({ text, tone, decorative }: { text: string; tone: string; decorative?: boolean }) {
-  return (
-    <span className={classes.deposit} data-tone={tone} {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': text, title: text })}>
-      $
-    </span>
-  )
-}
-
 export function WeekCalendar(props: WeekCalendarProps) {
   const { week, timezone, workingHours, appointments, events, canMove, onOpen, onMove } = props
+  const { organization } = useOrganization()
   const calendar = useRef<FullCalendar>(null)
   useEffect(() => {
     const api = calendar.current?.getApi()
@@ -55,7 +49,7 @@ export function WeekCalendar(props: WeekCalendarProps) {
         editable: canMove && appointment.attention === 'scheduled',
         interactive: true,
         classNames: [classes.appointment!, ...(missing ? [classes.incomplete!] : [])],
-        extendedProps: { appointment, deposit: depositTag(appointment), detail: missing ?? statusOf(appointment)?.text ?? appointment.serviceName },
+        extendedProps: { appointment, deposit: depositTag(appointment, organization), detail: missing ?? statusOf(appointment)?.text ?? appointment.serviceName },
       }
     }),
     ...events.map((event): EventInput => ({
@@ -80,8 +74,8 @@ export function WeekCalendar(props: WeekCalendarProps) {
   return (
     <>
       <p className={classes.legend}>
-        <DepositMark text="Señado" tone="success" decorative /> Señado
-        <DepositMark text="Sin seña" tone="neutral" decorative /> Sin seña
+        <DepositMark tone="success" /> Señado
+        <DepositMark tone="neutral" /> Sin seña
       </p>
       <div className={classes.calendar}>
         <FullCalendar
@@ -110,7 +104,7 @@ export function WeekCalendar(props: WeekCalendarProps) {
           events={items}
           eventContent={({ event, timeText }) => (
             <div className={classes.content} data-short={isShort(event.startStr, event.endStr) || undefined}>
-              {event.extendedProps.deposit && <DepositMark {...event.extendedProps.deposit} />}
+              {event.extendedProps.deposit && <DepositMark tone={event.extendedProps.deposit.tone} label={event.extendedProps.deposit.text} />}
               <strong>{event.title}</strong>
               {!event.allDay && !isShort(event.startStr, event.endStr) && <span>{timeText}</span>}
               {event.extendedProps.detail && <span>{event.extendedProps.detail}</span>}

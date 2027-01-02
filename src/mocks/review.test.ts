@@ -167,6 +167,20 @@ describe('seña', () => {
     expect(undone.depositRecordedAt).toBeUndefined()
   })
 
+  it('el monto es opcional, solo va con la seña y se borra al quitarla', async () => {
+    const date = await emptyMonday()
+    const loose = input(date, '09:00', { depositAmountCents: 15_000 })
+    expect((await failure(agendaApi.create(ORG, loose, 'k1'))).code).toBe('validation')
+    const booked = await agendaApi.create(ORG, { ...loose, deposit: 'received' }, 'k2')
+    expect(booked.depositAmountCents).toBe(15_000)
+    const changed = await agendaApi.update(ORG, booked.id, { version: 1, depositAmountCents: 20_000 })
+    expect(changed).toMatchObject({ depositAmountCents: 20_000, depositRecordedAt: booked.depositRecordedAt })
+    const removed = await agendaApi.update(ORG, booked.id, { version: 2, deposit: 'pending' })
+    expect(removed.depositAmountCents).toBeUndefined()
+    const error = await failure(agendaApi.update(ORG, booked.id, { version: 3, depositAmountCents: 5_000 }))
+    expect(error.code).toBe('validation')
+  })
+
   it('sigue a la reserva al mover, corregir la paciente o cancelar', async () => {
     const date = await emptyMonday()
     const booked = await agendaApi.create(ORG, input(date, '09:00', { patientId: 'pat_001', deposit: 'received' }), 'k1')

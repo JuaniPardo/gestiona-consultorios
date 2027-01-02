@@ -7,7 +7,7 @@ import { buildGoogleEvents } from './google'
 import { buildPhotoSeed } from './photos'
 
 /** Subir al cambiar los datos de ejemplo: cada navegador los regenera al abrir. */
-const SEED_VERSION = 10
+const SEED_VERSION = 13
 
 export async function resetDemo(): Promise<void> {
   const now = nowInstant()
