@@ -32,6 +32,13 @@ export function PhotosSummary({ patientId }: { patientId: string }) {
         <Text c="dimmed">Todavía no hay fotos.</Text>
       ) : (
         <ul className={classes.grid} style={{ marginTop: 8 }}>
+          {!data &&
+            [0, 1, 2].map((i) => (
+              <li key={i} className={classes.tile} aria-hidden>
+                <span className={classes.frame} />
+                <span>&nbsp;</span>
+              </li>
+            ))}
           {data?.photos.slice(0, 3).map((photo) => (
             <li key={photo.id}>
               <Link to={`${base}/${photo.id}`} className={classes.tile}>

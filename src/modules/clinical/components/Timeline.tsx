@@ -63,7 +63,8 @@ export function Timeline({ record, patientId, openLatest, onAddSummary }: Timeli
       )}
       {!encounters.length && <Text c="dimmed">Todavía no hay visitas registradas.</Text>}
 
-      <Accordion multiple value={open} onChange={setOpen} chevronPosition="right" mt="sm">
+      {/* Sin animación: al desplegarse corría los botones de la visita justo al tocarlos. */}
+      <Accordion multiple value={open} onChange={setOpen} chevronPosition="right" mt="sm" transitionDuration={0}>
         {shown.map((encounter) => {
           const decisions = decisionsIn(record, encounter)
           return (

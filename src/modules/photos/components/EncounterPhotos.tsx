@@ -8,9 +8,9 @@ import { usePhotoRecord } from '../service'
 export function EncounterPhotos({ patientId, encounterId }: { patientId: string; encounterId: string }) {
   const { organization, can } = useOrganization()
   const { data } = usePhotoRecord(patientId)
-  if (!can('clinical_photos.read') || !data) return null
-  const count = data.photos.filter((p) => p.encounterId === encounterId).length
-  if (!count && !can('clinical_photos.write')) return <Text c="dimmed">Sin fotos.</Text>
+  if (!can('clinical_photos.read')) return null
+  const count = data?.photos.filter((p) => p.encounterId === encounterId).length
+  if (count === 0 && !can('clinical_photos.write')) return <Text c="dimmed">Sin fotos.</Text>
   return (
     <Button
       component={Link}
@@ -19,7 +19,8 @@ export function EncounterPhotos({ patientId, encounterId }: { patientId: string;
       mt="md"
       leftSection={<Images size={18} aria-hidden />}
     >
-      {count ? `Fotos de esta visita (${count})` : 'Agregar fotos'}
+      {/* Mientras carga ya ocupa su lugar, para no correr lo que sigue. */}
+      {count === undefined ? 'Fotos de esta visita' : count ? `Fotos de esta visita (${count})` : 'Agregar fotos'}
     </Button>
   )
 }
