@@ -163,6 +163,8 @@ export function useLeaveEncounter(patientId: string) {
       if (leaving.get(patientId) === settled) leaving.delete(patientId)
       void client.invalidateQueries({ queryKey: orgKeys.clinical(organization.id, patientId) })
       void client.invalidateQueries({ queryKey: orgKeys.openEncounters(organization.id) })
+      // Las fotos nombran la visita por su motivo.
+      void client.invalidateQueries({ queryKey: orgKeys.photos(organization.id, patientId) })
     })
     leaving.set(patientId, settled)
   }

@@ -142,6 +142,9 @@ test('fotos en una consulta abierta: vuelve a lo escrito y no deja descartarla',
   await page.getByRole('button', { name: 'Registrar consulta' }).click()
   await page.getByLabel('Motivo').fill('Control de labios')
   await page.getByRole('link', { name: 'Agregar fotos' }).click()
+  // Solo la visita abierta: con las demás a la vista, la foto podría ir a otra.
+  await expect(page.getByRole('region', { name: 'Visita: Control de labios' })).toBeVisible()
+  await expect(page.getByRole('region', { name: /^Visita:/ })).toHaveCount(1)
   await page.getByRole('button', { name: 'Tomar fotos' }).click()
   if (isPhone(page)) {
     await sheet(page).getByRole('button', { name: 'Empezar' }).click()
@@ -175,6 +178,13 @@ test('anular una foto pide el motivo, la saca de la galería y deja constancia',
   await expect(page.getByText('Motivo: Era de otra visita')).toBeVisible()
   await page.goto(`${PHOTOS}/foto_3_4`)
   await expect(page.getByText('No encontramos esa foto')).toBeVisible()
+})
+
+test('una visita que no existe no muestra las demás en su lugar', async ({ page }) => {
+  await enter(page)
+  await page.goto(`${PHOTOS}?visita=otra`)
+  await expect(page.getByText('No encontramos esa visita')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Tomar fotos' })).toHaveCount(0)
 })
 
 for (const name of ['Sofía', 'Marta'] as const) {

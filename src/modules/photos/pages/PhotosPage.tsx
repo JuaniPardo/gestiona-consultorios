@@ -23,7 +23,7 @@ export function PhotosPage() {
       backTo={`/o/${organization.slug}/pacientes/${patientId}`}
       backLabel="Volver a la ficha"
     >
-      {(record) => (
+      {(record, refreshing) => (
         <Tabs
           value={tab}
           onChange={(value) => setParams(value && value !== 'galeria' ? { ver: value } : {}, { replace: true })}
@@ -36,7 +36,7 @@ export function PhotosPage() {
           </Tabs.List>
           <Tabs.Panel value="galeria">
             <div className={clinical.stack}>
-              <Gallery patientId={patientId} record={record} />
+              <Gallery patientId={patientId} record={record} refreshing={refreshing} />
             </div>
           </Tabs.Panel>
           <Tabs.Panel value="comparar">

@@ -6,23 +6,35 @@ import { useOrganization } from '@/core/auth/SessionProvider'
 import clinical from '@/modules/clinical/components/clinical.module.css'
 import { formatElapsed, formatHistoryInstant } from '@/modules/clinical/domain/labels'
 import { Chip, ChipGroup } from '@/shared/Chip'
+import { EmptyState, LoadingState } from '@/shared/states'
 import { photoLabel, VIEW_LABELS, visitTitle, ZONE_LABELS } from '../domain/labels'
 import { PHOTO_ZONES, type PhotoRecord, type PhotoVisit, type PhotoZone } from '../types'
 import { CaptureSheet } from './CaptureSheet'
 import { PhotoImage } from './PhotoImage'
 import classes from './photos.module.css'
 
-export function Gallery({ patientId, record }: { patientId: string; record: PhotoRecord }) {
+export function Gallery({ patientId, record, refreshing }: { patientId: string; record: PhotoRecord; refreshing: boolean }) {
   const { organization, can } = useOrganization()
   const tz = organization.timezone
   const [params, setParams] = useSearchParams()
   const [zone, setZone] = useState<PhotoZone | null>(null)
   const [capturing, setCapturing] = useState<PhotoVisit | null>(null)
 
-  const onlyVisit = record.visits.find((v) => v.id === params.get('visita'))
+  const visitId = params.get('visita')
+  const onlyVisit = record.visits.find((v) => v.id === visitId)
   const visits = onlyVisit ? [onlyVisit] : record.visits
   const zones = PHOTO_ZONES.filter((z) => record.photos.some((p) => p.zone === z))
 
+  // Nunca mostrar las demás visitas en lugar de la pedida: las fotos irían a la equivocada.
+  if (visitId && !onlyVisit) {
+    return refreshing ? (
+      <LoadingState label="Abriendo la visita" />
+    ) : (
+      <EmptyState title="No encontramos esa visita" action={<Button onClick={() => setParams({}, { replace: true })}>Ver todas las visitas</Button>}>
+        Puede que la consulta se haya descartado.
+      </EmptyState>
+    )
+  }
   if (!visits.length) {
     return <Text c="dimmed">Las fotos se guardan dentro de una visita. Todavía no hay visitas registradas.</Text>
   }

@@ -18,7 +18,8 @@ interface PhotosShellProps {
   title: string
   backTo: string
   backLabel: string
-  children: (record: PhotoRecord) => ReactNode
+  /** `refreshing`: lo mostrado puede ser anterior a una consulta recién empezada. */
+  children: (record: PhotoRecord, refreshing: boolean) => ReactNode
 }
 
 /** Permiso, identidad de la paciente y estados comunes a todas las pantallas de fotos. */
@@ -26,7 +27,7 @@ export function PhotosShell({ patientId, title, backTo, backLabel, children }: P
   const { organization, can } = useOrganization()
   const allowed = can('clinical_photos.read')
   const { data: patient } = usePatient(patientId)
-  const { data: record, error, refetch } = usePhotoRecord(patientId)
+  const { data: record, error, refetch, isFetching } = usePhotoRecord(patientId)
 
   // También con un enlace directo: sin permiso no se pide nada a la API.
   if (!allowed) return <NoAccessState />
@@ -57,7 +58,7 @@ export function PhotosShell({ patientId, title, backTo, backLabel, children }: P
       ) : (
         <div className={clinical.stack}>
           <DemoNotice />
-          {children(record)}
+          {children(record, isFetching)}
         </div>
       )}
     </>
