@@ -1,6 +1,6 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useOrganization } from '@/core/auth/SessionProvider'
-import { request } from '@/core/http/client'
+import { ApiError, request } from '@/core/http/client'
 import { orgKeys } from '@/core/http/queryKeys'
 import { IS_DEMO } from '@/core/mode'
 import type { Instant } from '@/core/time'
@@ -29,7 +29,7 @@ export const agendaApi = {
 }
 
 /** Lo que agenda otra persona aparece solo. En la demo no hay nadie más. */
-const TEAM_REFRESH_MS = IS_DEMO ? false : 30_000
+const TEAM_REFRESH_MS = IS_DEMO ? false : 10_000
 
 export function useAppointments(filter: AppointmentFilter, options: { enabled?: boolean } = {}) {
   const { organization } = useOrganization()
@@ -57,6 +57,21 @@ export function useAvailability(query: AvailabilityQuery | null) {
     enabled: query !== null,
     placeholderData: keepPreviousData,
   })
+}
+
+/** Actualización a pedido. Falla si algo de lo que se ve no se pudo traer. */
+export function useRefreshAgenda() {
+  const { organization } = useOrganization()
+  const client = useQueryClient()
+  return async () => {
+    // Sin conexión, las consultas quedan en pausa y parecerían haber terminado bien.
+    if (!onlineManager.isOnline()) throw new ApiError(0, { code: 'network', message: 'No hay conexión.' })
+    await Promise.all(
+      [orgKeys.appointments, orgKeys.calendar, orgKeys.availability].map((key) =>
+        client.invalidateQueries({ queryKey: key(organization.id) }, { throwOnError: true }),
+      ),
+    )
+  }
 }
 
 function useAgendaInvalidation() {

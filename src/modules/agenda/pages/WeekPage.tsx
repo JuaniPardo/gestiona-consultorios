@@ -3,12 +3,14 @@ import { notifications } from '@mantine/notifications'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useOrganization } from '@/core/auth/SessionProvider'
+import { blockingError } from '@/core/http/blockingError'
 import { isApiError } from '@/core/http/client'
 import { dayRange, formatRelativeDate, localDateOf, localTimeOf, type Instant } from '@/core/time'
 import { Page } from '@/shared/Page'
 import { ErrorState, LoadingState } from '@/shared/states'
 import { AgendaTabs } from '../components/AgendaTabs'
 import { AppointmentSheet } from '../components/AppointmentSheet'
+import { RefreshButton } from '../components/RefreshButton'
 import { SaveIssue } from '../components/SaveIssue'
 import { IncompleteAvailability } from '../components/SlotPicker'
 import { useDefaultProfessional } from '../components/useProfessional'
@@ -99,12 +101,13 @@ export default function WeekPage() {
     setBlocked(null)
   }
 
-  const error = appointments.error ?? professionalError
+  const error = blockingError(appointments) ?? blockingError({ data: professional, error: professionalError })
   return (
-    <Page title={isList ? 'Lista de la semana' : 'Semana'}>
+    <Page title={isList ? 'Lista de la semana' : 'Semana'} actions={<RefreshButton />}>
       <AgendaTabs />
       <WeekNav {...weekNav} />
       <IncompleteAvailability sources={calendar.data?.unavailableSources ?? []} />
+      {!error && appointments.error && <Text c="danger">No pudimos actualizar los turnos. Puede haber cambios que no se ven.</Text>}
       {calendar.error && <Text c="danger">No pudimos mostrar los otros calendarios.</Text>}
       {error ? (
         <ErrorState

@@ -2,6 +2,7 @@ import { Alert, Button, Group, Text } from '@mantine/core'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useOrganization } from '@/core/auth/SessionProvider'
+import { blockingError } from '@/core/http/blockingError'
 import { readDraft, writeDraft } from '@/core/drafts'
 import { dayRange, formatLongDate, isLocalDate, localDateOf, localTimeOf, minutesBetween, overlaps, startOfWeek, today, weekdayOf, type LocalDate } from '@/core/time'
 import { Page } from '@/shared/Page'
@@ -13,6 +14,7 @@ import { AgendaTabs } from '../components/AgendaTabs'
 import { AppointmentSheet } from '../components/AppointmentSheet'
 import { DateButton } from '../components/DateButton'
 import { DayTimeline } from '../components/DayTimeline'
+import { RefreshButton } from '../components/RefreshButton'
 import { useDefaultProfessional } from '../components/useProfessional'
 import { WeekStrip } from '../components/WeekStrip'
 import { appointmentTitle } from '../domain/labels'
@@ -63,10 +65,10 @@ export function AgendaPage() {
   })
   const next = date === todayDate ? dayAppointments.find((a) => a.start > now) : undefined
   const isOpenDay = professional?.workingHours.some((h) => h.weekday === weekdayOf(date))
-  const error = appointments.error ?? professionalError
+  const error = blockingError(appointments) ?? blockingError({ data: professional, error: professionalError })
 
   return (
-    <Page title={date === todayDate ? 'Hoy' : formatLongDate(date)}>
+    <Page title={date === todayDate ? 'Hoy' : formatLongDate(date)} actions={<RefreshButton />}>
       <AgendaTabs />
       <div className={classes.column}>
         <Group gap="sm" mb="sm">
@@ -113,6 +115,7 @@ export function AgendaPage() {
               {minutesBetween(now, next.start) < 60 && `, en ${minutesBetween(now, next.start)} min`}
             </span>
           )}
+          {!error && appointments.error && <span>No pudimos actualizar los turnos. Puede haber cambios que no se ven.</span>}
           {calendar.error && <span>No pudimos mostrar tus otros calendarios.</span>}
           {Boolean(calendar.data?.unavailableSources.length) && (
             <span>No responde: {calendar.data?.unavailableSources.join(', ')}. Puede haber compromisos que no se ven.</span>
