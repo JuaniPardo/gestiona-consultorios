@@ -4,9 +4,10 @@ import { buildSeed } from './build'
 import { addClinicalData } from './clinical'
 import { CORVERA } from './corvera'
 import { buildGoogleEvents } from './google'
+import { buildPhotoSeed } from './photos'
 
 /** Subir al cambiar los datos de ejemplo: cada navegador los regenera al abrir. */
-const SEED_VERSION = 4
+const SEED_VERSION = 7
 
 export async function resetDemo(): Promise<void> {
   const now = nowInstant()
@@ -26,6 +27,10 @@ export async function resetDemo(): Promise<void> {
     await db.initialSummaries.bulkAdd(data.initialSummaries)
     await db.clinicalAlerts.bulkAdd(data.clinicalAlerts)
     await db.planRevisions.bulkAdd(data.planRevisions)
+    const photoSeed = buildPhotoSeed(data)
+    await db.photos.bulkAdd(photoSeed.photos)
+    await db.photoFiles.bulkAdd(photoSeed.photoFiles)
+    await db.imageDecisions.bulkAdd(photoSeed.imageDecisions)
     await db.googleEvents.bulkAdd(buildGoogleEvents(data, CORVERA))
     await db.meta.add({ key: 'seedVersion', value: SEED_VERSION })
   })

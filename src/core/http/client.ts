@@ -59,7 +59,8 @@ export interface RequestOptions {
 
 export const API_BASE = '/api/v1'
 
-export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+/** Envía la solicitud y traduce los errores. Devuelve la respuesta ya correcta, sin leer. */
+async function send(path: string, options: RequestOptions): Promise<Response> {
   const url = new URL(API_BASE + path, window.location.origin)
   for (const [key, value] of Object.entries(options.query ?? {})) {
     if (value !== undefined) url.searchParams.set(key, String(value))
@@ -86,11 +87,19 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     throw new ApiError(0, { code: 'network', message: 'No hubo respuesta. Lo que escribiste sigue acá.' })
   }
 
-  if (response.status === 204) return undefined as T
-  const data: unknown = await response.json().catch(() => null)
   if (!response.ok) {
-    const body = data as ApiErrorBody | null
+    const body = (await response.json().catch(() => null)) as ApiErrorBody | null
     throw new ApiError(response.status, body?.code ? body : { code: 'server_error', message: 'Algo falló. Probá de nuevo.' })
   }
-  return data as T
+  return response
 }
+
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await send(path, options)
+  if (response.status === 204) return undefined as T
+  return (await response.json().catch(() => null)) as T
+}
+
+/** Para archivos privados: viajan con la sesión, nunca con una dirección pública. */
+export const requestFile = async (path: string, options: RequestOptions = {}): Promise<Blob> =>
+  (await send(path, options)).blob()

@@ -10,6 +10,8 @@ export type Permission =
   | 'clinical_records.read'
   | 'clinical_records.write'
   | 'clinical_photos.read'
+  | 'clinical_photos.write'
+  | 'image_consents.manage'
   | 'team.manage'
   | 'branding.manage'
   | 'connections.manage'
@@ -30,7 +32,10 @@ const SCHEDULING: Permission[] = [
 /** Matriz fija de la sección 13 de la guía. Denegar por defecto. */
 const ROLE_PERMISSIONS: Record<OrganizationRole, Permission[]> = {
   OWNER: [...SCHEDULING, 'team.manage', 'branding.manage', 'connections.manage', 'payments.create', 'finances.read'],
-  DOCTOR: [...SCHEDULING, 'clinical_records.read', 'clinical_records.write', 'clinical_photos.read'],
+  DOCTOR: [
+    ...SCHEDULING, 'clinical_records.read', 'clinical_records.write',
+    'clinical_photos.read', 'clinical_photos.write', 'image_consents.manage',
+  ],
   RECEPTIONIST: SCHEDULING,
 }
 

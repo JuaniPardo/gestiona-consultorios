@@ -15,7 +15,9 @@ import { authorize, createOnce, exclusive, HttpProblem, parseBody, respond, resp
 import { findPatient } from './patients'
 
 type Request = Parameters<typeof authorize>[0]
-type ClinicalPermission = 'clinical_records.read' | 'clinical_records.write'
+type ClinicalPermission =
+  | 'clinical_records.read' | 'clinical_records.write'
+  | 'clinical_photos.read' | 'clinical_photos.write' | 'image_consents.manage'
 
 /** El rol habilita; además hace falta ser profesional de la institución y que la paciente sea de ahí. */
 async function authorizeDoctor(
@@ -41,7 +43,8 @@ async function hasCareRelationship(orgId: string, patientId: string, professiona
   return grants.some((g) => g.professionalId === professionalId)
 }
 
-async function authorizeClinical(request: Request, params: Record<string, unknown>, permission: ClinicalPermission) {
+/** Rol, institución y relación asistencial. Lo usa todo recurso clínico, incluidas las fotos. */
+export async function authorizeClinical(request: Request, params: Record<string, unknown>, permission: ClinicalPermission) {
   const access = await authorizeDoctor(request, params, permission)
   if (!(await hasCareRelationship(access.organization.id, access.patientId, access.professionalId))) {
     const details: NoCareRelationshipDetails = { reason: 'no_care_relationship' }

@@ -5,6 +5,7 @@ import type { Appointment, CalendarEvent, CalendarSource } from '@/modules/agend
 import type { Professional, Service } from '@/modules/catalog/types'
 import type { AccessGrant, ClinicalAlert, Encounter, InitialSummary, PlanRevision } from '@/modules/clinical/types'
 import type { Patient } from '@/modules/patients/types'
+import type { CaptureLink, ImageDecision, Photo, PhotoCopy } from '@/modules/photos/types'
 import type { GoogleEvent } from '@/modules/reconciliation/types'
 
 export interface MembershipRow {
@@ -45,6 +46,15 @@ export interface EventClassificationRow {
   appointmentId?: string
 }
 
+/** Imágenes de una foto, aparte de sus datos: una lista nunca las arrastra. */
+export interface PhotoFileRow {
+  photoId: string
+  organizationId: string
+  /** SVG generado por código. La demo no guarda ninguna otra cosa. */
+  original: string
+  thumbnail: string
+}
+
 /** Base del prototipo. Vive en este navegador y solo admite datos ficticios. */
 export class DemoDatabase extends Dexie {
   organizations!: EntityTable<Organization, 'id'>
@@ -63,6 +73,11 @@ export class DemoDatabase extends Dexie {
   accessGrants!: EntityTable<AccessGrant, 'id'>
   googleEvents!: EntityTable<GoogleEvent, 'id'>
   eventClassifications!: EntityTable<EventClassificationRow, 'eventId'>
+  photos!: EntityTable<Photo, 'id'>
+  photoFiles!: EntityTable<PhotoFileRow, 'photoId'>
+  imageDecisions!: EntityTable<ImageDecision, 'id'>
+  photoCopies!: EntityTable<PhotoCopy, 'id'>
+  captureLinks!: EntityTable<CaptureLink, 'id'>
   idempotency!: EntityTable<IdempotencyRow, 'key'>
   meta!: EntityTable<MetaRow, 'key'>
 
@@ -93,6 +108,14 @@ export class DemoDatabase extends Dexie {
       clinicalAlerts: 'id, [organizationId+patientId]',
       planRevisions: 'id, [organizationId+patientId]',
       accessGrants: 'id, [organizationId+patientId]',
+    })
+    // Fotografías. La versión 4 es del registro de la consulta.
+    this.version(5).stores({
+      photos: 'id, [organizationId+patientId], encounterId',
+      photoFiles: 'photoId, organizationId',
+      imageDecisions: 'id, [organizationId+patientId]',
+      photoCopies: 'id, [organizationId+patientId]',
+      captureLinks: 'id, [organizationId+professionalId]',
     })
   }
 }
