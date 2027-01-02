@@ -5,6 +5,7 @@ import { useOrganization } from '@/core/auth/SessionProvider'
 import { useDraft } from '@/core/drafts'
 import { addDays, formatLongDate, localDateOf } from '@/core/time'
 import { AgendaTabs } from '@/modules/agenda/components/AgendaTabs'
+import { RefreshButton } from '@/modules/agenda/components/RefreshButton'
 import { useWeek } from '@/modules/agenda/components/useWeek'
 import { WeekNav } from '@/modules/agenda/components/WeekNav'
 import { useUpdateAppointment } from '@/modules/agenda/service'
@@ -42,9 +43,12 @@ export function ReconciliationPage() {
     <Page
       title="Completar turnos"
       actions={
-        <Button variant="subtle" px="sm" style={{ flex: 'none' }} onClick={() => setAliasesOpen(true)}>
-          Abreviaturas
-        </Button>
+        <Group gap={4} wrap="nowrap">
+          <Button variant="subtle" px="sm" onClick={() => setAliasesOpen(true)}>
+            Abreviaturas
+          </Button>
+          <RefreshButton />
+        </Group>
       }
     >
       <AgendaTabs />

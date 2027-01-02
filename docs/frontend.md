@@ -32,6 +32,8 @@ demo simula distinto está en `docs/backend/03-api.md`.
   incluye la simulada. Lo que solo existe en la demo se muestra con `IS_DEMO`.
 - **Reglas compartidas.** `modules/*/domain` y `schemas` los usan también la API simulada y la real. Un cambio ahí vale para ambas.
 - **Caché.** Toda clave empieza con `orgKeys`, así nada se mezcla entre organizaciones.
+- **Agenda al día.** Con la API real los turnos se piden de nuevo cada 10 segundos mientras la pantalla está a la vista. `RefreshButton` lo hace
+  a pedido, también en la demo. Si una actualización falla, se avisa y se sigue viendo lo último que llegó (`blockingError`).
 - **Altas.** Generar la clave de idempotencia al abrir el formulario y repetirla en cada reintento. Ante un corte
   (`network`) bloquear los campos y ofrecer solo «Reintentar»: la misma clave con otros datos se rechaza.
 - **Cambios.** Enviar `version`. Un `version_mismatch` trae la versión vigente en `details.current`.

@@ -30,6 +30,8 @@ test('la médica agenda con seña desde el iPhone y recepción lo ve en la MacBo
   const date = new Date(Date.now() + 14 * 86_400_000)
   while (date.getUTCDay() !== 2) date.setUTCDate(date.getUTCDate() + 1)
   const day = `/o/corvera/agenda?fecha=${date.toISOString().slice(0, 10)}`
+  await desk.goto(day)
+  await expect(desk.getByRole('button', { name: /^Libre/ }).first()).toBeVisible()
   await phone.goto(day)
   await phone.getByRole('button', { name: /^Libre/ }).last().click()
   await sheet(phone).getByLabel('¿Qué anotamos?').fill(name)
@@ -39,15 +41,18 @@ test('la médica agenda con seña desde el iPhone y recepción lo ve en la MacBo
   await expect(phone.getByText('Turno guardado')).toBeVisible()
   await expect(phone.getByRole('button', { name: new RegExp(name) })).toContainText(/Señado Bs\s?150/)
 
-  // El mismo día en la otra pantalla, con otra cuenta.
-  await desk.goto(day)
+  // El mismo día en la otra pantalla, que ya estaba abierta con otra cuenta: aparece sin recargar.
   const card = desk.getByRole('button', { name: new RegExp(name) })
-  await expect(card).toContainText(/Señado Bs\s?150/)
+  await expect(card).toContainText(/Señado Bs\s?150/, { timeout: 15_000 })
   await card.click()
   await expect(sheet(desk).getByText(/Google|sincroniz/i)).toHaveCount(0)
   await sheet(desk).getByRole('button', { name: 'Cancelar turno' }).click()
   await sheet(desk).getByRole('alert').getByRole('button', { name: 'Cancelar turno' }).click()
   await expect(card).toHaveCount(0)
+
+  // Y a la inversa, a pedido.
+  await phone.getByRole('button', { name: 'Actualizar agenda' }).click()
+  await expect(phone.getByRole('button', { name: new RegExp(name) })).toHaveCount(0)
 })
 
 /** La ficha de la paciente de ejemplo. Su identificador depende de la base. */
