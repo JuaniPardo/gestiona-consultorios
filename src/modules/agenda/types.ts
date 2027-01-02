@@ -26,6 +26,8 @@ export interface Appointment {
   origin: 'app' | 'google'
   confirmation: ConfirmationStatus
   deposit: DepositStatus
+  /** Importe de la seña en centavos. Solo si está señado, y puede faltar. */
+  depositAmountCents?: number
   /** Cuándo se anotó la seña, no cuándo se pagó. */
   depositRecordedAt?: Instant
   attention: AttentionStatus
