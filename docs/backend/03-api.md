@@ -3,8 +3,9 @@
 El contrato está en [openapi.yaml](openapi.yaml) (OpenAPI 3.1) y describe **las 52 operaciones que ya usa la aplicación**.
 Con `VITE_API_MODE=http`, la app deja la API simulada y llama a la real sin cambiar pantallas.
 
-**Comprobado el 2 de enero de 2027.** Se compararon con el contrato 428 pedidos y respuestas de las pruebas de la demo,
-que recorren las 52 operaciones, y no hubo diferencias. Los esquemas salen de los tipos y validaciones del frontend. Si
+**Comprobado el 2 de enero de 2027.** Se compararon con el contrato 428 pedidos y respuestas de la API simulada: los
+de las pruebas de la demo y llamadas directas a las 7 operaciones que esas pruebas no cubren. No hubo diferencias. El envío
+de fotos se comparó solo en la respuesta, porque la demo no manda archivos. Los esquemas salen de los tipos y validaciones del frontend. Si
 esos cambian, hay que actualizar el contrato.
 
 ## Operaciones
