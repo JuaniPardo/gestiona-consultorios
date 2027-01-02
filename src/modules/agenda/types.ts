@@ -5,6 +5,8 @@ import type { Patient } from '@/modules/patients/types'
 export type Completeness = 'basic' | 'identified' | 'complete'
 export type ConfirmationStatus = 'not_requested' | 'pending' | 'confirmed' | 'declined'
 export type AttentionStatus = 'scheduled' | 'waiting' | 'in_consultation' | 'attended' | 'no_show' | 'cancelled'
+/** Seña de la reserva. Señar no confirma la asistencia, ni al revés. */
+export type DepositStatus = 'pending' | 'received'
 export type SyncStatus = 'synced' | 'pending' | 'error' | 'conflict'
 
 export type ContactPreference = 'whatsapp' | 'call' | 'none'
@@ -23,6 +25,9 @@ export interface Appointment {
   contactPreference?: ContactPreference
   origin: 'app' | 'google'
   confirmation: ConfirmationStatus
+  deposit: DepositStatus
+  /** Cuándo se anotó la seña, no cuándo se pagó. */
+  depositRecordedAt?: Instant
   attention: AttentionStatus
   sync: SyncStatus
   /** Aumenta en cada cambio. Se envía al editar para no pisar cambios ajenos. */

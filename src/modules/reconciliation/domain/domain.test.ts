@@ -53,7 +53,7 @@ describe('sugerencias', () => {
 describe('evento de Google', () => {
   const appointment: Appointment = {
     id: 'a', organizationId: 'o', professionalId: 'p', patientId: '1', serviceId: 'botox', start: 's', end: 'e',
-    originalText: 'María Botox', origin: 'google', confirmation: 'not_requested', attention: 'scheduled',
+    originalText: 'María Botox', origin: 'google', confirmation: 'not_requested', deposit: 'pending', attention: 'scheduled',
     sync: 'pending', version: 1, createdAt: '', updatedAt: '',
   }
   const project = (extra: Partial<Appointment> = {}, currentDescription = '') =>

@@ -257,7 +257,7 @@ export const encounterHandlers = [
             ? await usableAppointment(orgId, patientId, appointmentId)
             : await prepareAppointment(access, {
                 ...slot!, patientId, professionalId: access.professionalId, originalText: '',
-                administrativeNote: undefined, contactPreference: undefined, followUpId: undefined,
+                administrativeNote: undefined, contactPreference: undefined, deposit: 'pending', followUpId: undefined,
               })
           if (!appointmentId) appointments.push(appointment)
           const service = appointment.serviceId ? await db.services.get(appointment.serviceId) : undefined

@@ -7,7 +7,7 @@ import { useEffect, useRef } from 'react'
 import type { WorkingHours } from '@/core/organization/types'
 import { localDateOf, minutesBetween, weekdayOf, type Instant, type LocalDate } from '@/core/time'
 import { fromWallTime, toWallTime } from '../domain/calendarTime'
-import { appointmentTitle, missingLabel, statusOf } from '../domain/labels'
+import { appointmentTitle, depositTag, missingLabel, statusOf } from '../domain/labels'
 import type { AppointmentView, CalendarEventView } from '../types'
 import classes from './WeekCalendar.module.css'
 
@@ -25,6 +25,15 @@ interface WeekCalendarProps {
 
 /** En media hora entra una sola línea; la hora ya la dice la posición. */
 const isShort = (start: string, end: string) => minutesBetween(start, end) <= 30
+
+/** En la grilla no entra el texto: un signo lleno o vacío, explicado arriba. */
+function DepositMark({ text, tone, decorative }: { text: string; tone: string; decorative?: boolean }) {
+  return (
+    <span className={classes.deposit} data-tone={tone} {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': text, title: text })}>
+      $
+    </span>
+  )
+}
 
 export function WeekCalendar(props: WeekCalendarProps) {
   const { week, timezone, workingHours, appointments, events, canMove, onOpen, onMove } = props
@@ -46,7 +55,7 @@ export function WeekCalendar(props: WeekCalendarProps) {
         editable: canMove && appointment.attention === 'scheduled',
         interactive: true,
         classNames: [classes.appointment!, ...(missing ? [classes.incomplete!] : [])],
-        extendedProps: { appointment, detail: missing ?? statusOf(appointment)?.text ?? appointment.serviceName },
+        extendedProps: { appointment, deposit: depositTag(appointment), detail: missing ?? statusOf(appointment)?.text ?? appointment.serviceName },
       }
     }),
     ...events.map((event): EventInput => ({
@@ -69,49 +78,56 @@ export function WeekCalendar(props: WeekCalendarProps) {
     workingHours.some((h) => h.weekday === 0) || appointments.some((a) => weekdayOf(localDateOf(a.start, timezone)) === 0)
 
   return (
-    <div className={classes.calendar}>
-      <FullCalendar
-        ref={calendar}
-        plugins={[timeGridPlugin, interactionPlugin]}
-        initialView="timeGridWeek"
-        initialDate={week}
-        locale={esLocale}
-        timeZone="UTC"
-        now={() => toWallTime(new Date().toISOString(), timezone)}
-        headerToolbar={false}
-        firstDay={1}
-        hiddenDays={usesSunday ? [] : [0]}
-        height="auto"
-        slotMinTime={{ hours: firstHour }}
-        slotMaxTime={{ hours: lastHour }}
-        slotDuration="00:30:00"
-        snapDuration="00:15:00"
-        slotLabelFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
-        eventTimeFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
-        dayHeaderFormat={{ weekday: 'short', day: 'numeric' }}
-        allDayText="Día"
-        nowIndicator
-        slotEventOverlap={false}
-        businessHours={workingHours.map((h) => ({ daysOfWeek: [h.weekday], startTime: h.from, endTime: h.to }))}
-        events={items}
-        eventContent={({ event, timeText }) => (
-          <div className={classes.content} data-short={isShort(event.startStr, event.endStr) || undefined}>
-            <strong>{event.title}</strong>
-            {!event.allDay && !isShort(event.startStr, event.endStr) && <span>{timeText}</span>}
-            {event.extendedProps.detail && <span>{event.extendedProps.detail}</span>}
-          </div>
-        )}
-        // La franja «Día» es para eventos de todo el día: un turno siempre tiene hora.
-        eventAllow={(span) => !span.allDay}
-        eventClick={({ event }) => event.extendedProps.appointment && onOpen(event.extendedProps.appointment)}
-        eventChange={({ event, revert }) =>
-          onMove(
-            event.extendedProps.appointment,
-            { start: fromWallTime(event.startStr, timezone), end: fromWallTime(event.endStr, timezone) },
-            revert,
-          )
-        }
-      />
-    </div>
+    <>
+      <p className={classes.legend}>
+        <DepositMark text="Señado" tone="success" decorative /> Señado
+        <DepositMark text="Sin seña" tone="neutral" decorative /> Sin seña
+      </p>
+      <div className={classes.calendar}>
+        <FullCalendar
+          ref={calendar}
+          plugins={[timeGridPlugin, interactionPlugin]}
+          initialView="timeGridWeek"
+          initialDate={week}
+          locale={esLocale}
+          timeZone="UTC"
+          now={() => toWallTime(new Date().toISOString(), timezone)}
+          headerToolbar={false}
+          firstDay={1}
+          hiddenDays={usesSunday ? [] : [0]}
+          height="auto"
+          slotMinTime={{ hours: firstHour }}
+          slotMaxTime={{ hours: lastHour }}
+          slotDuration="00:30:00"
+          snapDuration="00:15:00"
+          slotLabelFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
+          eventTimeFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
+          dayHeaderFormat={{ weekday: 'short', day: 'numeric' }}
+          allDayText="Día"
+          nowIndicator
+          slotEventOverlap={false}
+          businessHours={workingHours.map((h) => ({ daysOfWeek: [h.weekday], startTime: h.from, endTime: h.to }))}
+          events={items}
+          eventContent={({ event, timeText }) => (
+            <div className={classes.content} data-short={isShort(event.startStr, event.endStr) || undefined}>
+              {event.extendedProps.deposit && <DepositMark {...event.extendedProps.deposit} />}
+              <strong>{event.title}</strong>
+              {!event.allDay && !isShort(event.startStr, event.endStr) && <span>{timeText}</span>}
+              {event.extendedProps.detail && <span>{event.extendedProps.detail}</span>}
+            </div>
+          )}
+          // La franja «Día» es para eventos de todo el día: un turno siempre tiene hora.
+          eventAllow={(span) => !span.allDay}
+          eventClick={({ event }) => event.extendedProps.appointment && onOpen(event.extendedProps.appointment)}
+          eventChange={({ event, revert }) =>
+            onMove(
+              event.extendedProps.appointment,
+              { start: fromWallTime(event.startStr, timezone), end: fromWallTime(event.endStr, timezone) },
+              revert,
+            )
+          }
+        />
+      </div>
+    </>
   )
 }

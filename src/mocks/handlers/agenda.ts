@@ -202,6 +202,7 @@ export async function prepareAppointment(
   return {
     id: newId(), organizationId: orgId, ...input, origin: 'app', confirmation: 'not_requested',
     attention: 'scheduled', sync: 'pending', version: 1, createdAt: now, updatedAt: now,
+    depositRecordedAt: input.deposit === 'received' ? now : undefined,
   }
 }
 
@@ -354,6 +355,9 @@ export const agendaHandlers = [
         // Quien confirmó lo hizo para el horario anterior: hay que volver a preguntar.
         if (pending.includes('start') && next.confirmation === 'confirmed' && !changes.confirmation) {
           next.confirmation = 'pending'
+        }
+        if (pending.includes('deposit')) {
+          next.depositRecordedAt = next.deposit === 'received' ? nowInstant() : undefined
         }
         next.version = current.version + 1
         next.updatedAt = nowInstant()

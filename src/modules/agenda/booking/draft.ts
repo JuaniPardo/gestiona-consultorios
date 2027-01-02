@@ -20,6 +20,8 @@ export interface BookingDraft {
   followUpId?: string
   note: string
   contactPreference: ContactPreference | null
+  /** Ausente en borradores guardados antes de que existiera la seña. */
+  deposited?: boolean
   /** Alta de paciente a medio escribir, si estaba abierta. */
   newPatient: Partial<PatientInput> | null
   /** No hubo respuesta al guardar: no sabemos si quedó. Solo cabe reintentar igual. */
@@ -47,7 +49,7 @@ export const createDraft = (date: LocalDate, prefill: BookingPrefill = {}): Book
 
 /** Elegir un horario no alcanza para interrumpir después con un borrador. */
 export const hasContent = (draft: BookingDraft): boolean =>
-  Boolean(draft.text.trim() || draft.patient || draft.note.trim() || draft.newPatient || draft.uncertain)
+  Boolean(draft.text.trim() || draft.patient || draft.note.trim() || draft.newPatient || draft.deposited || draft.uncertain)
 
 export const draftName = (draft: BookingDraft): string =>
   draft.patient ? patientName(draft.patient) : draft.text.trim() || draft.newPatient?.firstName?.trim() || 'Sin nombre'

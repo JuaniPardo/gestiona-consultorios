@@ -125,7 +125,7 @@ export function addClinicalData(base: SeedData, todayDate: LocalDate, now: Insta
     return {
       id: `apt_historia_${service}`, ...owned, professionalId: professional.id, serviceId: `srv_${service}`,
       start, end: addMinutes(start, durationMin), originalText: text, origin: 'google',
-      confirmation: 'confirmed', attention: 'attended', sync: 'synced', version: 1, createdAt: bookedAt, updatedAt: bookedAt,
+      confirmation: 'confirmed', deposit: 'received', depositRecordedAt: bookedAt, attention: 'attended', sync: 'synced', version: 1, createdAt: bookedAt, updatedAt: bookedAt,
     }
   }
   const first = storyAppointment(84, 'valoracion', 30, 'María Fernández valoración')
@@ -243,7 +243,7 @@ export function addClinicalData(base: SeedData, todayDate: LocalDate, now: Insta
     const start = toInstant(dropped.reviewOn, '10:00', tz)
     const appointment: Appointment = {
       id: 'apt_cancelado', organizationId, patientId: dropped.patientId, professionalId: professional.id, serviceId: 'srv_control',
-      start, end: addMinutes(start, 30), originalText: '', origin: 'app', confirmation: 'declined', attention: 'cancelled',
+      start, end: addMinutes(start, 30), originalText: '', origin: 'app', confirmation: 'declined', deposit: 'pending', attention: 'cancelled',
       sync: 'synced', version: 2, createdAt: dropped.createdAt, updatedAt: dropped.createdAt,
     }
     appointments.push(appointment)
