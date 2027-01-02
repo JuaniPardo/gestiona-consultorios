@@ -12,6 +12,7 @@ import { PhotosShell } from '../components/PhotosShell'
 import { PhotoUses } from '../components/PhotoUses'
 import { VoidPhoto } from '../components/VoidPhoto'
 import { VIEW_LABELS, visitTitle, ZONE_LABELS } from '../domain/labels'
+import { onlyDayKnown } from '../domain/takenOn'
 
 export function PhotoPage() {
   const { patientId = '', photoId = '' } = useParams()
@@ -42,7 +43,9 @@ export function PhotoPage() {
                     ['Zona', ZONE_LABELS[photo.zone]],
                     ['Vista', VIEW_LABELS[photo.view]],
                     ['Visita', visit && `${visitTitle(visit)}. ${formatHistoryInstant(visit.occurredAt, tz)}`],
-                    ['Tomada', `${formatHistoryInstant(photo.takenAt, tz)}, ${localTimeOf(photo.takenAt, tz)}, por ${photo.authorName}`],
+                    ['Tomada', onlyDayKnown(photo.takenAt, tz)
+                      ? `${formatHistoryInstant(photo.takenAt, tz)}. La subió ${photo.authorName}`
+                      : `${formatHistoryInstant(photo.takenAt, tz)}, ${localTimeOf(photo.takenAt, tz)}, por ${photo.authorName}`],
                   ]}
                 />
               </div>

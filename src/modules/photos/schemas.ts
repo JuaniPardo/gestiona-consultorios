@@ -44,7 +44,12 @@ export const captureSchema = z.object({ ...captureFields, variant: z.number().in
 export type CaptureInput = z.input<typeof captureSchema>
 
 /** API real: la imagen ya se subió al almacenamiento y acá se la identifica. */
-export const savePhotoSchema = z.object({ ...captureFields, uploadId: z.uuid() })
+export const savePhotoSchema = z.object({
+  ...captureFields,
+  uploadId: z.uuid(),
+  /** Solo si se eligió de la galería: el día en que se sacó. Sin esto, se sacó recién. */
+  takenOn: z.string().refine(isLocalDate, 'Elegí una fecha').optional(),
+})
 export type SavePhotoInput = z.input<typeof savePhotoSchema>
 
 export const voidSchema = z.object({

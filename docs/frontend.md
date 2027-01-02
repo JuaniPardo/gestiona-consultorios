@@ -83,7 +83,8 @@ demo simula distinto está en `docs/backend/03-api.md`.
 - **Salidas.** Toda copia pasa por `POST …/photos/:id/copies`, que comprueba el permiso y deja constancia. Cualquier
   formato o edición futura debe salir por ahí.
 - **Captura.** La vinculación dura 10 minutos y es de una sola visita. El celular confirma paciente y visita; si caduca,
-  confirma de nuevo; si se abre otra visita, la anterior deja de recibir. En la demo el celular es otra pestaña; en la real, se lee un código.
+  confirma de nuevo; si se abre otra visita, la anterior deja de recibir. Con la API real también se elige de la galería: la pantalla
+  propone el día que trae la foto (`readTakenOn`) o lo pide, porque la comparación de antes y después se ordena por esa fecha. En la demo el celular es otra pestaña; en la real, se lee un código.
 - **Visitas.** `visitsOf`, en `mocks/handlers/photos.ts`, es el único lugar que las lee: cerradas ya corregidas y abiertas. Con fotos, una
   consulta abierta no se puede descartar.
 - **Anular.** Una foto guardada por error se anula con motivo: no se borra, pero la API deja de entregar la imagen y sus

@@ -4804,6 +4804,10 @@ components:
           type: string
           format: uuid
           description: "Lo que devolvió «uploads». La demo envía «variant» en su lugar: nunca recibe fotos."
+        takenOn:
+          type: string
+          format: date
+          description: "Día en que se sacó, si se eligió de la galería. No puede ser futuro. Sin esto, «takenAt» es el momento de guardarla."
       required:
         - patientId
         - encounterId

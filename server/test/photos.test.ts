@@ -103,6 +103,20 @@ describe('captura desde el celular', () => {
     expect((await medica.post(`/capture-links/${link.id}/confirm`)).body.details.reason).toBe('link_replaced')
   })
 
+  it('una foto de la galería queda con el día en que se sacó, nunca futuro', async () => {
+    const { patientId, encounterId } = await patientWithVisit()
+    const link = await openLink(medica, patientId, encounterId)
+    const uploadId = await upload(medica, link.id, await jpeg())
+    const choose = (takenOn: string) =>
+      medica.post(`/capture-links/${link.id}/photos`, { patientId, encounterId, zone: 'lips', view: 'front', uploadId, takenOn })
+    for (const day of ['2999-01-01', '2026-13-01', '']) expect((await choose(day)).status).toBe(422)
+    const { status, body } = await choose('2026-10-05')
+    expect(status).toBe(201)
+    expect(body.takenAt).toBe('2026-10-05T16:00:00.000Z')
+    const { rows } = await admin.query("SELECT changes FROM audit_events WHERE action = 'photos.create' AND resource_id = $1", [body.id])
+    expect(rows[0].changes).toEqual({ source: 'gallery', takenOn: '2026-10-05' })
+  })
+
   it('reintentar no duplica la foto, y una vinculación no lee lo que subió otra', async () => {
     const { patientId, encounterId } = await patientWithVisit()
     const first = await openLink(medica, patientId, encounterId)
