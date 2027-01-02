@@ -34,10 +34,11 @@ CREATE TYPE booking_kind        AS ENUM ('appointment', 'block');
 CREATE TYPE booking_origin      AS ENUM ('app', 'google');
 CREATE TYPE completeness        AS ENUM ('basic', 'identified', 'complete');
 CREATE TYPE confirmation_status AS ENUM ('not_requested', 'pending', 'confirmed', 'declined');
-CREATE TYPE attendance_status   AS ENUM
+CREATE TYPE attention_status   AS ENUM
   ('scheduled', 'waiting', 'in_consultation', 'attended', 'no_show', 'cancelled');
 -- «Sin seña» y «Señado».
 CREATE TYPE deposit_status      AS ENUM ('pending', 'received');
+CREATE TYPE contact_preference  AS ENUM ('whatsapp', 'call', 'none');
 CREATE TYPE contact_permission  AS ENUM ('unknown', 'granted', 'denied');
 
 -- ───────────────────────── Identidad global ─────────────────────────
@@ -227,7 +228,7 @@ CREATE TABLE service_aliases (
   organization_id uuid NOT NULL REFERENCES organizations,
   alias           text NOT NULL,                -- ya normalizado
   service_id      uuid,
-  PRIMARY KEY (organization_id, alias),
+  UNIQUE NULLS NOT DISTINCT (organization_id, alias, service_id),
   FOREIGN KEY (organization_id, service_id) REFERENCES services
 );
 
@@ -303,9 +304,8 @@ CREATE TABLE appointments (
                          WHEN patient_id IS NOT NULL THEN 'identified'::completeness
                          ELSE 'basic'::completeness END) STORED,
   confirmation    confirmation_status NOT NULL DEFAULT 'not_requested',
-  confirmed_schedule_version integer,           -- qué horario confirmó la paciente
-  attendance      attendance_status NOT NULL DEFAULT 'scheduled',
-  cancel_reason   text,
+  attention      attention_status NOT NULL DEFAULT 'scheduled',
+  contact_preference contact_preference,        -- lo que indicó la paciente al reservar
   deposit         deposit_status NOT NULL DEFAULT 'pending',
   deposit_recorded_at timestamptz,              -- cuándo se marcó como señado
   deposit_recorded_by uuid REFERENCES users,
@@ -330,8 +330,6 @@ CREATE TABLE appointments (
                               AND deposit = 'pending')),
   CONSTRAINT complete_has_data CHECK
     (completed_at IS NULL OR (patient_id IS NOT NULL AND service_id IS NOT NULL)),
-  CONSTRAINT confirmed_has_version CHECK
-    (confirmation <> 'confirmed' OR confirmed_schedule_version IS NOT NULL),
   CONSTRAINT deposit_has_record CHECK
     ((deposit = 'received') = (deposit_recorded_at IS NOT NULL)),
   -- Se puede señar sin anotar el monto, pero no anotar un monto sin seña.
@@ -340,12 +338,12 @@ CREATE TABLE appointments (
   CONSTRAINT no_double_booking EXCLUDE USING gist (
     organization_id WITH =, professional_id WITH =,
     tstzrange(starts_at, ends_at, '[)') WITH &&)
-    WHERE (attendance <> 'cancelled' AND NOT overlap_review)
+    WHERE (attention <> 'cancelled' AND NOT overlap_review)
 );
 CREATE INDEX appointments_day_idx     ON appointments (organization_id, starts_at);
 CREATE INDEX appointments_patient_idx ON appointments (organization_id, patient_id, starts_at DESC);
 CREATE INDEX appointments_pending_idx ON appointments (organization_id, starts_at)
-  WHERE completed_at IS NULL AND kind = 'appointment' AND attendance <> 'cancelled';
+  WHERE completed_at IS NULL AND kind = 'appointment' AND attention <> 'cancelled';
 
 CREATE FUNCTION assign_appointment_number() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = app, pg_temp AS $$
@@ -377,7 +375,9 @@ BEGIN
     -- La confirmación era de otra persona: no se hereda.
     IF OLD.patient_id IS NOT NULL AND NEW.patient_id IS DISTINCT FROM OLD.patient_id THEN
       NEW.confirmation := 'not_requested';
-      NEW.confirmed_schedule_version := NULL;
+    -- Confirmó otro horario: hay que volver a preguntar.
+    ELSIF NEW.starts_at <> OLD.starts_at AND OLD.confirmation = 'confirmed' THEN
+      NEW.confirmation := 'pending';
     END IF;
   END IF;
   RETURN NEW;
@@ -493,7 +493,7 @@ BEGIN
   END LOOP;
 
   -- Datos operativos: cualquier integrante activo; la matriz fina la aplica la API.
-  FOREACH t IN ARRAY ARRAY['patients', 'appointments'] LOOP
+  FOREACH t IN ARRAY ARRAY['patients', 'appointments', 'service_aliases'] LOOP
     EXECUTE format($p$CREATE POLICY org_member ON app.%I TO app_api
       USING (organization_id = (SELECT app.active_org_id()))
       WITH CHECK (organization_id = (SELECT app.active_org_id()))$p$, t);
@@ -501,8 +501,7 @@ BEGIN
   END LOOP;
 
   -- Configuración: la lee el equipo, la cambia solo el titular.
-  FOREACH t IN ARRAY ARRAY['professionals', 'services', 'service_aliases', 'working_hours',
-                           'organization_branding'] LOOP
+  FOREACH t IN ARRAY ARRAY['professionals', 'services', 'working_hours', 'organization_branding'] LOOP
     EXECUTE format($p$CREATE POLICY org_read ON app.%I FOR SELECT TO app_api
       USING (organization_id = (SELECT app.active_org_id()))$p$, t);
     EXECUTE format($p$CREATE POLICY owner_write ON app.%I TO app_api

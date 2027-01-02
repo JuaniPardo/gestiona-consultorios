@@ -1,754 +1,4694 @@
 openapi: 3.1.0
 info:
-  title: API de consultorios · agenda y pacientes
-  version: 0.1.0
-  description: >-
-    Contrato propuesto para el primer piloto. Las reglas comunes (sesión, errores,
-    versiones y reintentos) se explican en 03-api.md.
-  license: { name: MIT, identifier: MIT }
+  title: API de consultorios
+  version: 0.2.0
+  license:
+    name: MIT
+    identifier: MIT
+  description: "Operaciones que usa la aplicación: agenda, pacientes, pendientes, consulta y fotografías. Las
+    reglas comunes están en 03-api.md."
 servers:
   - url: /api/v1
 security:
   - session: []
 tags:
-  - { name: Sesión, description: Identidad y organizaciones propias }
-  - { name: Agenda, description: 'Disponibilidad, turnos y bloqueos' }
-  - { name: Pacientes, description: Ficha administrativa }
-  - { name: Catálogo, description: Profesionales y servicios }
-
+  - name: Sesión
+    description: Identidad y organizaciones
+  - name: Agenda
+    description: Disponibilidad, turnos y otros calendarios
+  - name: Completar turnos
+    description: Vincular reservas y clasificar eventos
+  - name: Pacientes
+    description: Ficha administrativa
+  - name: Catálogo
+    description: Profesionales y servicios
+  - name: Pendientes
+    description: Seguimientos sin hora reservada
+  - name: Historia y consulta
+    description: Entrega B
+  - name: Fotografías
+    description: Entrega B
 paths:
-  /me:
+  /session:
     get:
-      tags: [Sesión]
-      operationId: getMe
-      summary: Usuario y organizaciones a las que pertenece
+      tags:
+        - Sesión
+      operationId: getSession
+      summary: Usuario, organizaciones, roles y marca
+      description: El acceso lo resuelve el proveedor de identidad. Con una sola organización la app entra directo.
       responses:
-        '200':
-          description: Con una sola organización la app entra directo.
-          content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-
-  /organizations/{organizationId}/availability:
-    parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /platform/organizations:
     get:
-      tags: [Agenda]
+      tags:
+        - Sesión
+      operationId: listPlatformOrganizations
+      summary: Instituciones, para la plataforma
+      description: "Permiso: platform.organizations.manage. Sin datos de pacientes ni turnos."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Organization"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /organizations/{orgId}/professionals:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    get:
+      tags:
+        - Catálogo
+      operationId: listProfessionals
+      summary: Profesionales y sus horarios
+      description: "Permiso: appointments.read."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Professional"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /organizations/{orgId}/services:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    get:
+      tags:
+        - Catálogo
+      operationId: listServices
+      summary: Servicios, duración y abreviaturas
+      description: "Permiso: appointments.read."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Service"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /organizations/{orgId}/services/{serviceId}:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/serviceId"
+    patch:
+      tags:
+        - Catálogo
+      operationId: setServiceAliases
+      summary: Editar las abreviaturas
+      description: "Permiso: appointments.reconcile."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Aliases"
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Service"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /organizations/{orgId}/availability:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    get:
+      tags:
+        - Agenda
       operationId: getAvailability
       summary: Horarios libres
-      description: >-
-        Permiso appointments.read. Consultar no reserva. Si no se pudo leer una fuente,
-        complete es false y la app debe avisarlo.
+      description: "Permiso: appointments.read. Consultar no reserva. Si una fuente no respondió, figura en
+        unavailableSources y la app lo avisa."
       parameters:
-        - { $ref: '#/components/parameters/From' }
-        - { $ref: '#/components/parameters/To' }
-        - { name: professionalId, in: query, required: true, schema: { type: string, format: uuid } }
-        - { name: durationMinutes, in: query, required: true, schema: { type: integer, minimum: 5, maximum: 720 } }
-      responses:
-        '200':
-          description: Intervalos libres y advertencias
-          content: { application/json: { schema: { $ref: '#/components/schemas/Availability' } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { $ref: '#/components/responses/Invalid' }
-
-  /organizations/{organizationId}/appointments:
-    parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
-    get:
-      tags: [Agenda]
-      operationId: listAppointments
-      summary: Turnos y bloqueos de un período
-      description: >-
-        Permiso appointments.read. Máximo 62 días. Para «Completar turnos»: completeness=basic,identified
-        e include=suggestions.
-      parameters:
-        - { $ref: '#/components/parameters/From' }
-        - { $ref: '#/components/parameters/To' }
-        - { name: professionalId, in: query, schema: { type: string, format: uuid } }
-        - name: completeness
+        - name: from
           in: query
-          explode: false
-          schema: { type: array, items: { $ref: '#/components/schemas/Completeness' } }
-        - { name: includeCancelled, in: query, schema: { type: boolean, default: false } }
-        - name: include
+          required: true
+          schema:
+            $ref: "#/components/schemas/LocalDate"
+        - name: days
           in: query
-          description: suggestions exige además appointments.reconcile.
-          schema: { type: string, enum: [suggestions] }
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 31
+        - name: durationMin
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 5
+            maximum: 720
+        - name: professionalId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: dayPart
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - any
+              - morning
+              - afternoon
+            default: any
+        - name: excludeAppointmentId
+          in: query
+          required: false
+          description: Al mover un turno, su propio horario no cuenta como ocupado.
+          schema:
+            type: string
       responses:
-        '200':
-          description: Ordenados por hora de inicio. Incluye los que se cruzan con el período.
+        "200":
+          description: Correcto
           content:
             application/json:
               schema:
-                type: object
-                required: [items, externalBusy]
-                properties:
-                  items: { type: array, items: { $ref: '#/components/schemas/Appointment' } }
-                  externalBusy: { type: array, items: { $ref: '#/components/schemas/ExternalBusy' } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { $ref: '#/components/responses/Invalid' }
+                $ref: "#/components/schemas/AvailabilityResult"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/appointments:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    get:
+      tags:
+        - Agenda
+      operationId: listAppointments
+      summary: Turnos de un período o de una paciente
+      description: "Permiso: appointments.read."
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: Inicio inclusive.
+          schema:
+            $ref: "#/components/schemas/Instant"
+        - name: to
+          in: query
+          required: true
+          description: Fin exclusive.
+          schema:
+            $ref: "#/components/schemas/Instant"
+        - name: professionalId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: patientId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: includeCancelled
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AppointmentView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Invalid"
     post:
-      tags: [Agenda]
+      tags:
+        - Agenda
       operationId: createAppointment
-      summary: Reservar o bloquear
-      description: >-
-        Permiso appointments.write. Sirve para la reserva rápida (horario y texto) y para el
-        formulario completo: crean el mismo tipo de turno.
-      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      summary: Reservar
+      description: "Permiso: appointments.write. La reserva rápida y la completa usan el mismo pedido."
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/NewAppointment' }
-            examples:
-              rapida:
-                summary: Reserva rápida
-                value:
-                  professionalId: 0b0e7a52-6a0e-4a55-9d0b-0d8f0f7d1a01
-                  startsAt: '2027-01-06T15:30:00-04:00'
-                  endsAt: '2027-01-06T16:30:00-04:00'
-                  originalText: María Botox
+            schema:
+              $ref: "#/components/schemas/AppointmentInput"
       responses:
-        '201':
-          description: Creado
-          headers: { ETag: { $ref: '#/components/headers/ETag' } }
-          content: { application/json: { schema: { $ref: '#/components/schemas/Appointment' } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/ScheduleConflict' }
-        '422': { $ref: '#/components/responses/Invalid' }
-
-  /organizations/{organizationId}/appointments/{appointmentId}:
+        "201":
+          description: Guardado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Schedule"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/appointments/{appointmentId}:
     parameters:
-      - { $ref: '#/components/parameters/OrganizationId' }
-      - { $ref: '#/components/parameters/AppointmentId' }
-    get:
-      tags: [Agenda]
-      operationId: getAppointment
-      summary: Ver un turno
-      description: Permiso appointments.read.
-      responses:
-        '200': { $ref: '#/components/responses/Appointment' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/appointmentId"
     patch:
-      tags: [Agenda]
+      tags:
+        - Agenda
       operationId: updateAppointment
-      summary: Mover, cambiar duración, reclasificar, anotar o registrar la seña
-      description: >-
-        Permiso appointments.write. Cambiar el horario conserva paciente y servicio; si estaba
-        confirmado, needsReconfirmation pasa a true. La seña se conserva y no cambia la confirmación;
-        enviarla en un bloqueo responde 422. Un monto sin seña también responde 422. Volver a pending
-        borra el monto. Corregir solo el monto no cambia depositRecordedAt.
-      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      summary: Mover, cancelar, confirmar, registrar llegada o seña
+      description: "Permiso: appointments.write. Cancelar es attention cancelled. Si cambia el inicio, una
+        confirmación vuelve a pending. Si cambia la paciente, vuelve a not_requested. La seña se conserva en
+        ambos casos; volver a deposit pending borra el monto."
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/AppointmentChanges' } } }
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppointmentPatch"
       responses:
-        '200': { $ref: '#/components/responses/Appointment' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/ScheduleConflict' }
-        '412': { $ref: '#/components/responses/VersionMismatch' }
-        '422': { $ref: '#/components/responses/Invalid' }
-        '428': { $ref: '#/components/responses/VersionRequired' }
-
-  /organizations/{organizationId}/appointments/{appointmentId}/complete:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Schedule"
+        "412":
+          $ref: "#/components/responses/VersionMismatch"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/calendar-sources:
     parameters:
-      - { $ref: '#/components/parameters/OrganizationId' }
-      - { $ref: '#/components/parameters/AppointmentId' }
+      - $ref: "#/components/parameters/orgId"
+    get:
+      tags:
+        - Agenda
+      operationId: listCalendarSources
+      summary: Calendarios conectados
+      description: "Permiso: appointments.read. Los privados solo los ve su dueña."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CalendarSource"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /organizations/{orgId}/calendar-events:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    get:
+      tags:
+        - Agenda
+      operationId: listCalendarEvents
+      summary: Eventos de otros calendarios
+      description: "Permiso: appointments.read. El título de un calendario privado llega como «Compromiso» salvo
+        para su dueña."
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: Inicio inclusive.
+          schema:
+            $ref: "#/components/schemas/Instant"
+        - name: to
+          in: query
+          required: true
+          description: Fin exclusive.
+          schema:
+            $ref: "#/components/schemas/Instant"
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgendaCalendar"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /organizations/{orgId}/reconciliation:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    get:
+      tags:
+        - Completar turnos
+      operationId: getReconciliation
+      summary: Turnos con sugerencias y eventos por clasificar
+      description: "Permiso: appointments.reconcile. Las sugerencias salen del texto, el teléfono y las
+        abreviaturas, nunca de antecedentes."
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: Inicio inclusive.
+          schema:
+            $ref: "#/components/schemas/Instant"
+        - name: to
+          in: query
+          required: true
+          description: Fin exclusive.
+          schema:
+            $ref: "#/components/schemas/Instant"
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationWeek"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/appointments/{appointmentId}/complete:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/appointmentId"
     post:
-      tags: [Agenda]
+      tags:
+        - Completar turnos
       operationId: completeAppointment
       summary: Vincular paciente y servicio
-      description: >-
-        Permiso appointments.reconcile (y patients.write si crea una ficha). Todo en una
-        transacción: si falla, no queda una paciente suelta. Sin serviceId queda «identificado».
-        Nunca cambia la confirmación de asistencia.
-      parameters:
-        - { $ref: '#/components/parameters/IfMatch' }
-        - { $ref: '#/components/parameters/IdempotencyKey' }
+      description: "Permiso: appointments.reconcile. Sin servicio queda identificado. Nunca confirma asistencia."
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/Completion' } } }
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Completion"
       responses:
-        '200': { $ref: '#/components/responses/Appointment' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/PossibleDuplicate' }
-        '412': { $ref: '#/components/responses/VersionMismatch' }
-        '422': { $ref: '#/components/responses/Invalid' }
-        '428': { $ref: '#/components/responses/VersionRequired' }
-
-  /organizations/{organizationId}/appointments/{appointmentId}/unlink:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/SameDay"
+        "412":
+          $ref: "#/components/responses/VersionMismatch"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/appointments/{appointmentId}/unlink:
     parameters:
-      - { $ref: '#/components/parameters/OrganizationId' }
-      - { $ref: '#/components/parameters/AppointmentId' }
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/appointmentId"
     post:
-      tags: [Agenda]
+      tags:
+        - Completar turnos
       operationId: unlinkAppointment
       summary: Deshacer la vinculación
-      description: >-
-        Permiso appointments.reconcile. Quita paciente y servicio, y borra la confirmación.
-        La ficha creada se conserva. Si ya hay una atención registrada, responde 409.
-      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
-      responses:
-        '200': { $ref: '#/components/responses/Appointment' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/InvalidState' }
-        '412': { $ref: '#/components/responses/VersionMismatch' }
-        '428': { $ref: '#/components/responses/VersionRequired' }
-
-  /organizations/{organizationId}/appointments/{appointmentId}/confirmation:
-    parameters:
-      - { $ref: '#/components/parameters/OrganizationId' }
-      - { $ref: '#/components/parameters/AppointmentId' }
-    put:
-      tags: [Agenda]
-      operationId: setConfirmation
-      summary: Registrar la confirmación de asistencia
-      description: Permiso appointments.confirm. Vale solo para el horario vigente.
-      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
+      description: "Permiso: appointments.reconcile. Borra la confirmación y conserva la ficha y la seña. No se
+        permite si ya se atendió o si el turno no tiene texto."
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              additionalProperties: false
-              required: [status]
-              properties:
-                status: { $ref: '#/components/schemas/ConfirmationStatus' }
+              $ref: "#/components/schemas/Unlink"
       responses:
-        '200': { $ref: '#/components/responses/Appointment' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/InvalidState' }
-        '412': { $ref: '#/components/responses/VersionMismatch' }
-        '422': { $ref: '#/components/responses/Invalid' }
-        '428': { $ref: '#/components/responses/VersionRequired' }
-
-  /organizations/{organizationId}/appointments/{appointmentId}/attendance:
-    parameters:
-      - { $ref: '#/components/parameters/OrganizationId' }
-      - { $ref: '#/components/parameters/AppointmentId' }
-    put:
-      tags: [Agenda]
-      operationId: setAttendance
-      summary: Llegada, consulta, ausencia o cancelación
-      description: >-
-        Permiso appointments.arrival; para cancelar o recuperar, appointments.write. Cancelar
-        libera el horario y conserva el turno. Recuperar vuelve a comprobar que esté libre.
-      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [status]
-              properties:
-                status: { $ref: '#/components/schemas/AttendanceStatus' }
-                cancelReason: { type: string, maxLength: 300 }
-      responses:
-        '200': { $ref: '#/components/responses/Appointment' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/ScheduleConflict' }
-        '412': { $ref: '#/components/responses/VersionMismatch' }
-        '422': { $ref: '#/components/responses/Invalid' }
-        '428': { $ref: '#/components/responses/VersionRequired' }
-
-  /organizations/{organizationId}/patients:
-    parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
-    get:
-      tags: [Pacientes]
-      operationId: searchPatients
-      summary: Buscar por nombre, apellido o teléfono
-      description: >-
-        Permiso patients.read. Ignora tildes, mayúsculas y formato del teléfono. Primero las
-        coincidencias exactas. Devuelve el teléfono enmascarado para distinguir homónimas.
-      parameters:
-        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 80 } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
-      responses:
-        '200':
-          description: Coincidencias
+        "200":
+          description: Correcto
           content:
             application/json:
               schema:
-                type: object
-                required: [items, hasMore]
-                properties:
-                  items: { type: array, items: { $ref: '#/components/schemas/PatientSummary' } }
-                  hasMore: { type: boolean }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { $ref: '#/components/responses/Invalid' }
+                $ref: "#/components/schemas/AppointmentView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/VersionMismatch"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/appointments/{appointmentId}/google-event:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/appointmentId"
+    get:
+      tags:
+        - Completar turnos
+      operationId: getGoogleEvent
+      summary: Evento de Google vinculado
+      description: "Permiso: appointments.read."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleEventView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /organizations/{orgId}/calendar-events/{eventId}/classification:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/eventId"
+    put:
+      tags:
+        - Completar turnos
+      operationId: classifyEvent
+      summary: Clasificar un evento como turno o bloqueo
+      description: "Permiso: appointments.reconcile."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Classification"
+      responses:
+        "204":
+          description: Hecho, sin contenido
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      tags:
+        - Completar turnos
+      operationId: unclassifyEvent
+      summary: Deshacer la clasificación
+      description: "Permiso: appointments.reconcile."
+      responses:
+        "204":
+          description: Hecho, sin contenido
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/patients:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    get:
+      tags:
+        - Pacientes
+      operationId: listPatients
+      summary: Buscar por nombre, apellido o teléfono
+      description: "Permiso: patients.read. Ignora tildes, mayúsculas y formato del teléfono. Sin q, orden alfabético."
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PatientPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     post:
-      tags: [Pacientes]
+      tags:
+        - Pacientes
       operationId: createPatient
       summary: Alta mínima
-      description: >-
-        Permiso patients.write. Solo el nombre es obligatorio. Si hay fichas parecidas responde
-        409 con las candidatas; repetir con allowDuplicate=true la crea igual.
-      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/NewPatient' } } }
-      responses:
-        '201':
-          description: Creada
-          headers: { ETag: { $ref: '#/components/headers/ETag' } }
-          content: { application/json: { schema: { $ref: '#/components/schemas/Patient' } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/PossibleDuplicate' }
-        '422': { $ref: '#/components/responses/Invalid' }
-
-  /organizations/{organizationId}/patients/{patientId}:
-    parameters:
-      - { $ref: '#/components/parameters/OrganizationId' }
-      - { $ref: '#/components/parameters/PatientId' }
-    get:
-      tags: [Pacientes]
-      operationId: getPatient
-      summary: Ficha administrativa
-      description: Permiso patients.read. No incluye ni insinúa información clínica.
-      responses:
-        '200': { $ref: '#/components/responses/Patient' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-    patch:
-      tags: [Pacientes]
-      operationId: updatePatient
-      summary: Completar o corregir la ficha
-      description: Permiso patients.write.
-      parameters: [{ $ref: '#/components/parameters/IfMatch' }]
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/PatientChanges' } } }
-      responses:
-        '200': { $ref: '#/components/responses/Patient' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '412': { $ref: '#/components/responses/VersionMismatch' }
-        '422': { $ref: '#/components/responses/Invalid' }
-        '428': { $ref: '#/components/responses/VersionRequired' }
-
-  /organizations/{organizationId}/patients/{patientId}/appointments:
-    parameters:
-      - { $ref: '#/components/parameters/OrganizationId' }
-      - { $ref: '#/components/parameters/PatientId' }
-    get:
-      tags: [Pacientes]
-      operationId: listPatientAppointments
-      summary: Turnos de una paciente
-      description: Permisos patients.read y appointments.read. Del más nuevo al más viejo.
+      description: "Permiso: patients.write."
       parameters:
-        - { name: cursor, in: query, schema: { type: string } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatientInput"
       responses:
-        '200':
-          description: Página de turnos
+        "201":
+          description: Guardado
           content:
             application/json:
               schema:
-                type: object
-                required: [items, nextCursor]
-                properties:
-                  items: { type: array, items: { $ref: '#/components/schemas/Appointment' } }
-                  nextCursor: { type: [string, 'null'] }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
-  /organizations/{organizationId}/professionals:
-    parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
+                $ref: "#/components/schemas/Patient"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/DuplicatePatient"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/patients-similar:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
     get:
-      tags: [Catálogo]
-      operationId: listProfessionals
-      summary: Profesionales activos
-      description: Permiso appointments.read.
+      tags:
+        - Pacientes
+      operationId: listSimilarPatients
+      summary: Nombres parecidos, aunque estén mal escritos
+      description: "Permiso: patients.read."
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
       responses:
-        '200':
-          description: Lista completa
+        "200":
+          description: Correcto
           content:
             application/json:
-              schema: { type: array, items: { $ref: '#/components/schemas/Reference' } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
-  /organizations/{organizationId}/services:
-    parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Patient"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /organizations/{orgId}/patients/{patientId}:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
     get:
-      tags: [Catálogo]
-      operationId: listServices
-      summary: Servicios activos con su duración sugerida
-      description: Permiso appointments.read.
+      tags:
+        - Pacientes
+      operationId: getPatient
+      summary: Ficha administrativa
+      description: "Permiso: patients.read. No incluye ni insinúa información clínica."
       responses:
-        '200':
-          description: Lista completa
+        "200":
+          description: Correcto
           content:
             application/json:
-              schema: { type: array, items: { $ref: '#/components/schemas/Service' } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
+              schema:
+                $ref: "#/components/schemas/Patient"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags:
+        - Pacientes
+      operationId: updatePatient
+      summary: Corregir la ficha
+      description: "Permiso: patients.write. Envía la ficha completa: lo ausente se borra."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatientPatch"
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/VersionMismatch"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/follow-ups:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    get:
+      tags:
+        - Pendientes
+      operationId: listFollowUps
+      summary: Pendientes sin resolver
+      description: "Permiso: follow_ups.coordinate. El motivo llega solo a quien puede leer esa historia."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FollowUpView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /organizations/{orgId}/follow-up-assignees:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    get:
+      tags:
+        - Pendientes
+      operationId: listFollowUpAssignees
+      summary: Quién puede hacerse cargo
+      description: "Permiso: follow_ups.coordinate."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Assignee"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /organizations/{orgId}/follow-ups/{followUpId}:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/followUpId"
+    patch:
+      tags:
+        - Pendientes
+      operationId: actOnFollowUp
+      summary: Reprogramar, resolver o unir a un turno
+      description: "Permiso: follow_ups.coordinate."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FollowUpAction"
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowUpView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/VersionMismatch"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/patients/{patientId}/clinical-record:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+    get:
+      tags:
+        - Historia y consulta
+      operationId: getClinicalRecord
+      summary: Historia completa
+      description: "Permiso: clinical_records.read. Exige relación asistencial."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClinicalRecord"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /organizations/{orgId}/patients/{patientId}/access-grants:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+    post:
+      tags:
+        - Historia y consulta
+      operationId: grantAccess
+      summary: Habilitarse para atender sin turno previo
+      description: "Permiso: clinical_records.write. La médica se habilita a sí misma, con motivo. Queda registrado."
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessGrantInput"
+      responses:
+        "204":
+          description: Hecho, sin contenido
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/patients/{patientId}/initial-summary:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+    post:
+      tags:
+        - Historia y consulta
+      operationId: addInitialSummary
+      summary: Resumen anterior al sistema
+      description: "Permiso: clinical_records.write. Exige relación asistencial."
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InitialSummaryInput"
+      responses:
+        "204":
+          description: Hecho, sin contenido
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/patients/{patientId}/alerts:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+    post:
+      tags:
+        - Historia y consulta
+      operationId: addAlert
+      summary: Agregar una alerta
+      description: "Permiso: clinical_records.write. Exige relación asistencial."
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertInput"
+      responses:
+        "204":
+          description: Hecho, sin contenido
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/patients/{patientId}/alerts/{alertId}:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+      - $ref: "#/components/parameters/alertId"
+    delete:
+      tags:
+        - Historia y consulta
+      operationId: retireAlert
+      summary: Retirar una alerta
+      description: "Permiso: clinical_records.write. Exige relación asistencial. No se borra: queda quién la retiró
+        y cuándo."
+      responses:
+        "204":
+          description: Hecho, sin contenido
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /organizations/{orgId}/patients/{patientId}/plan-revisions:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+    post:
+      tags:
+        - Historia y consulta
+      operationId: changePlan
+      summary: Cambiar el plan
+      description: "Permiso: clinical_records.write. Exige relación asistencial. Cada cambio crea una revisión.
+        Acordar un paso no reserva ni crea pendientes."
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanRequest"
+      responses:
+        "201":
+          description: Guardado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanRevision"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/VersionMismatch"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/open-encounters:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    get:
+      tags:
+        - Historia y consulta
+      operationId: listOpenEncounters
+      summary: Consultas propias sin cerrar
+      description: "Permiso: clinical_records.read."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OpenEncounter"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /organizations/{orgId}/patients/{patientId}/encounters:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+    post:
+      tags:
+        - Historia y consulta
+      operationId: startEncounter
+      summary: Empezar o retomar la consulta
+      description: "Permiso: clinical_records.write. Exige relación asistencial. Empezar dos veces devuelve la
+        misma: no lleva clave de idempotencia."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartEncounter"
+      responses:
+        "201":
+          description: Guardado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EncounterDraft"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/patients/{patientId}/encounters/{encounterId}:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+      - $ref: "#/components/parameters/encounterId"
+    put:
+      tags:
+        - Historia y consulta
+      operationId: saveEncounterDraft
+      summary: Guardar el borrador
+      description: "Permiso: clinical_records.write. Exige relación asistencial."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveDraft"
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EncounterDraft"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/VersionMismatch"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      tags:
+        - Historia y consulta
+      operationId: discardEncounter
+      summary: Descartar el borrador
+      description: "Permiso: clinical_records.write. Exige relación asistencial. No se permite si ya tiene fotos."
+      responses:
+        "204":
+          description: Hecho, sin contenido
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/patients/{patientId}/encounters/{encounterId}/close:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+      - $ref: "#/components/parameters/encounterId"
+    post:
+      tags:
+        - Historia y consulta
+      operationId: closeEncounter
+      summary: Cerrar con una decisión
+      description: "Permiso: clinical_records.write. Exige relación asistencial. Visita, plan, turno y pendientes se
+        guardan juntos o no se guarda nada."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CloseEncounter"
+      responses:
+        "201":
+          description: Guardado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Encounter"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Schedule"
+        "412":
+          $ref: "#/components/responses/VersionMismatch"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/patients/{patientId}/encounters/{encounterId}/amendments:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+      - $ref: "#/components/parameters/encounterId"
+    post:
+      tags:
+        - Historia y consulta
+      operationId: amendEncounter
+      summary: Corregir una visita cerrada
+      description: "Permiso: clinical_records.write. Exige relación asistencial. El original se conserva y el motivo
+        es obligatorio."
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AmendEncounter"
+      responses:
+        "201":
+          description: Guardado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EncounterAmendment"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/VersionMismatch"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/procedure-templates:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    get:
+      tags:
+        - Historia y consulta
+      operationId: listTemplates
+      summary: Plantillas
+      description: "Permiso: clinical_records.read."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProcedureTemplate"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - Historia y consulta
+      operationId: createTemplate
+      summary: Crear una plantilla
+      description: "Permiso: clinical_records.write."
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemplateInput"
+      responses:
+        "201":
+          description: Guardado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcedureTemplate"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/procedure-templates/{templateId}:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/templateId"
+    put:
+      tags:
+        - Historia y consulta
+      operationId: updateTemplate
+      summary: Editar una plantilla
+      description: "Permiso: clinical_records.write."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemplateUpdate"
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcedureTemplate"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/VersionMismatch"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      tags:
+        - Historia y consulta
+      operationId: deleteTemplate
+      summary: Borrar una plantilla
+      description: "Permiso: clinical_records.write."
+      responses:
+        "204":
+          description: Hecho, sin contenido
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /organizations/{orgId}/patients/{patientId}/photos:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+    get:
+      tags:
+        - Fotografías
+      operationId: getPhotoRecord
+      summary: Galería, decisiones y copias
+      description: "Permiso: clinical_photos.read. Exige relación asistencial."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhotoRecord"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /organizations/{orgId}/patients/{patientId}/photos/{photoId}/original:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+      - $ref: "#/components/parameters/photoId"
+    get:
+      tags:
+        - Fotografías
+      operationId: getPhotoOriginal
+      summary: Original
+      description: "Permiso: clinical_photos.read. Exige relación asistencial. Viaja con la sesión. No hay una
+        dirección pública."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /organizations/{orgId}/patients/{patientId}/photos/{photoId}/thumbnail:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+      - $ref: "#/components/parameters/photoId"
+    get:
+      tags:
+        - Fotografías
+      operationId: getPhotoMiniatura
+      summary: Miniatura
+      description: "Permiso: clinical_photos.read. Exige relación asistencial. Viaja con la sesión. No hay una
+        dirección pública."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /organizations/{orgId}/patients/{patientId}/photos/{photoId}/void:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+      - $ref: "#/components/parameters/photoId"
+    post:
+      tags:
+        - Fotografías
+      operationId: voidPhoto
+      summary: Anular una foto guardada por error
+      description: "Permiso: clinical_photos.write. Exige relación asistencial. No se borra, pero la imagen y sus
+        copias dejan de entregarse."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoidInput"
+      responses:
+        "204":
+          description: Hecho, sin contenido
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/patients/{patientId}/image-decisions:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+    post:
+      tags:
+        - Fotografías
+      operationId: recordImageDecision
+      summary: Registrar qué autorizó la paciente
+      description: "Permiso: image_consents.manage. Exige relación asistencial. Cada decisión agrega una fila. Para
+        una foto vale la última que la alcanza."
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionInput"
+      responses:
+        "201":
+          description: Guardado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageDecision"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/patients/{patientId}/photos/{photoId}/copies:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+      - $ref: "#/components/parameters/photoId"
+    post:
+      tags:
+        - Fotografías
+      operationId: copyPhoto
+      summary: Sacar una copia para un uso
+      description: "Permiso: clinical_photos.read. Única salida fuera de la historia. Comprueba la autorización en
+        cada intento."
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CopyInput"
+      responses:
+        "201":
+          description: Guardado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhotoCopy"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CopyForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/patients/{patientId}/photo-copies/{copyId}/image:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+      - $ref: "#/components/parameters/copyId"
+    get:
+      tags:
+        - Fotografías
+      operationId: getCopyImage
+      summary: Imagen de una copia
+      description: "Permiso: clinical_photos.read. Vuelve a comprobar la autorización."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/CopyForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /organizations/{orgId}/patients/{patientId}/encounters/{encounterId}/capture-links:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+      - $ref: "#/components/parameters/encounterId"
+    post:
+      tags:
+        - Fotografías
+      operationId: createCaptureLink
+      summary: Vincular el celular con una visita
+      description: "Permiso: clinical_photos.write. Exige relación asistencial. Dura 10 minutos y reemplaza a la
+        anterior."
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "201":
+          description: Guardado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaptureLink"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/capture-links/{linkId}:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/linkId"
+    get:
+      tags:
+        - Fotografías
+      operationId: getCaptureSession
+      summary: Ver la vinculación desde el celular
+      description: "Permiso: clinical_photos.write. Exige relación asistencial."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaptureSession"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /organizations/{orgId}/capture-links/{linkId}/confirm:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/linkId"
+    post:
+      tags:
+        - Fotografías
+      operationId: confirmCapture
+      summary: Corroborar paciente y visita
+      description: "Permiso: clinical_photos.write. Exige relación asistencial."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaptureSession"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/CaptureInvalid"
+  /organizations/{orgId}/capture-links/{linkId}/photos:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/linkId"
+    post:
+      tags:
+        - Fotografías
+      operationId: uploadPhoto
+      summary: Enviar una foto
+      description: "Permiso: clinical_photos.write. Exige relación asistencial."
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/CaptureInput"
+      responses:
+        "201":
+          description: Guardado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Photo"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ClinicalForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/CaptureInvalid"
 components:
   securitySchemes:
-    session: { type: http, scheme: bearer, bearerFormat: JWT }
-
+    session:
+      type: http
+      scheme: bearer
   parameters:
-    OrganizationId: { name: organizationId, in: path, required: true, schema: { type: string, format: uuid } }
-    AppointmentId: { name: appointmentId, in: path, required: true, schema: { type: string, format: uuid } }
-    PatientId: { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
-    From:
-      name: from
-      in: query
+    orgId:
+      name: orgId
+      in: path
       required: true
-      description: Inicio inclusive, con desplazamiento horario.
-      schema: { type: string, format: date-time }
-    To:
-      name: to
-      in: query
+      schema:
+        type: string
+    serviceId:
+      name: serviceId
+      in: path
       required: true
-      description: Fin exclusive.
-      schema: { type: string, format: date-time }
-    IfMatch:
-      name: If-Match
-      in: header
+      schema:
+        type: string
+    appointmentId:
+      name: appointmentId
+      in: path
       required: true
-      description: Versión leída, tal como llegó en ETag.
-      schema: { type: string, examples: ['"7"'] }
+      schema:
+        type: string
+    eventId:
+      name: eventId
+      in: path
+      required: true
+      schema:
+        type: string
+    patientId:
+      name: patientId
+      in: path
+      required: true
+      schema:
+        type: string
+    followUpId:
+      name: followUpId
+      in: path
+      required: true
+      schema:
+        type: string
+    alertId:
+      name: alertId
+      in: path
+      required: true
+      schema:
+        type: string
+    encounterId:
+      name: encounterId
+      in: path
+      required: true
+      schema:
+        type: string
+    templateId:
+      name: templateId
+      in: path
+      required: true
+      schema:
+        type: string
+    photoId:
+      name: photoId
+      in: path
+      required: true
+      schema:
+        type: string
+    copyId:
+      name: copyId
+      in: path
+      required: true
+      schema:
+        type: string
+    linkId:
+      name: linkId
+      in: path
+      required: true
+      schema:
+        type: string
     IdempotencyKey:
       name: Idempotency-Key
       in: header
       required: true
-      description: UUID generado al abrir el formulario y repetido en cada reintento.
-      schema: { type: string, format: uuid }
-
-  headers:
-    ETag: { description: Versión del recurso, schema: { type: string, examples: ['"1"'] } }
-
+      description: Se genera al abrir el formulario y se repite en cada reintento.
+      schema:
+        type: string
   responses:
-    Appointment:
-      description: Turno actualizado
-      headers: { ETag: { $ref: '#/components/headers/ETag' } }
-      content: { application/json: { schema: { $ref: '#/components/schemas/Appointment' } } }
-    Patient:
-      description: Ficha administrativa
-      headers: { ETag: { $ref: '#/components/headers/ETag' } }
-      content: { application/json: { schema: { $ref: '#/components/schemas/Patient' } } }
-    Unauthorized:
+    Unauthenticated:
       description: Sin sesión o vencida (unauthenticated)
-      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
-    Forbidden:
-      description: Pertenece a la organización, pero su rol no alcanza (permission_denied)
-      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
-    NotFound:
-      description: No existe o es de otra organización; no se distingue (not_found)
-      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
-    Invalid:
-      description: Datos inválidos, con detalle por campo (validation_failed, idempotency_key_reused)
-      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
-    VersionMismatch:
-      description: Otra persona lo cambió; current trae la versión vigente (version_mismatch)
-      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
-    VersionRequired:
-      description: Falta If-Match (version_required)
-      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
-    InvalidState:
-      description: El estado actual no lo permite (invalid_state)
-      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
-    PossibleDuplicate:
-      description: Hay fichas parecidas (possible_duplicate) o el turno no admite el cambio (invalid_state)
-      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
-    ScheduleConflict:
-      description: >-
-        slot_taken: ocupado, no se puede forzar; trae alternatives. availability_warning: se puede
-        continuar repitiendo el pedido con acknowledgedWarnings. invalid_state: el turno no lo permite.
       content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-          examples:
-            ocupado:
-              value:
-                type: about:blank
-                title: Ese horario ya está ocupado
-                status: 409
-                code: slot_taken
-                alternatives:
-                  - { startsAt: '2027-01-06T17:00:00-04:00', endsAt: '2027-01-06T18:00:00-04:00' }
-
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Forbidden:
+      description: "Sin permiso, u organización ajena o inexistente: no se distinguen (permission_denied)"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    ClinicalForbidden:
+      description: Falta el rol o la relación asistencial. Con no_care_relationship la médica puede habilitarse con
+        un motivo (permission_denied)
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  details:
+                    $ref: "#/components/schemas/NoCareRelationshipDetails"
+    CopyForbidden:
+      description: Falta el acceso clínico, o la paciente no autorizó ese uso (permission_denied)
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  details:
+                    anyOf:
+                      - $ref: "#/components/schemas/NoCareRelationshipDetails"
+                      - $ref: "#/components/schemas/UseBlockedDetails"
+    NotFound:
+      description: "No existe o es de otra organización: no se distinguen (not_found)"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Invalid:
+      description: Datos inválidos, regla no cumplida, o clave de idempotencia repetida con otros datos (validation)
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  details:
+                    $ref: "#/components/schemas/FieldErrors"
+    CaptureInvalid:
+      description: Datos inválidos o vinculación caducada, reemplazada o sin confirmar (validation)
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  details:
+                    anyOf:
+                      - $ref: "#/components/schemas/FieldErrors"
+                      - $ref: "#/components/schemas/CaptureBlockedDetails"
+    VersionMismatch:
+      description: Cambió desde que se abrió. details.current trae la versión vigente cuando se puede combinar
+        (version_mismatch)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Schedule:
+      description: "slot_taken: ocupado, no se puede forzar; trae alternativas. availability_warning: se puede
+        seguir repitiendo el pedido con acceptWarnings"
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  details:
+                    anyOf:
+                      - $ref: "#/components/schemas/SlotTakenDetails"
+                      - $ref: "#/components/schemas/AvailabilityWarningDetails"
+    DuplicatePatient:
+      description: Hay fichas parecidas. Se puede crear igual con acceptDuplicates (possible_duplicate)
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  details:
+                    $ref: "#/components/schemas/DuplicatePatientDetails"
+    SameDay:
+      description: La paciente tiene otro turno ese día. Se puede seguir con acceptSameDay (possible_duplicate)
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/Problem"
+              - properties:
+                  details:
+                    $ref: "#/components/schemas/SameDayDetails"
   schemas:
-    Completeness: { type: string, enum: [basic, identified, complete] }
-    ConfirmationStatus: { type: string, enum: [not_requested, pending, confirmed, declined] }
-    DepositStatus:
-      type: string
-      description: pending es «Sin seña»; received es «Señado».
-      enum: [pending, received]
-    AttendanceStatus:
-      type: string
-      enum: [scheduled, waiting, in_consultation, attended, no_show, cancelled]
-    Kind: { type: string, enum: [appointment, block] }
-    SyncStatus:
-      type: string
-      description: not_linked si el turno no tiene evento externo.
-      enum: [not_linked, synced, pending, error, conflict, unlinked]
-    Interval:
-      type: object
-      required: [startsAt, endsAt]
+    AgendaCalendar:
       properties:
-        startsAt: { type: string, format: date-time }
-        endsAt: { type: string, format: date-time }
-    Reference:
-      type: object
-      required: [id, name]
-      properties:
-        id: { type: string, format: uuid }
-        name: { type: string }
-    Service:
-      type: object
-      required: [id, name, defaultDurationMinutes]
-      properties:
-        id: { type: string, format: uuid }
-        name: { type: string }
-        defaultDurationMinutes: { type: integer }
-
-    Me:
-      type: object
-      required: [id, fullName, organizations]
-      properties:
-        id: { type: string, format: uuid }
-        fullName: { type: string }
-        organizations:
-          type: array
+        events:
           items:
-            type: object
-            required: [id, name, timeZone, currency, locale, roles, permissions, modules]
-            properties:
-              id: { type: string, format: uuid }
-              name: { type: string }
-              timeZone: { type: string, examples: [America/La_Paz] }
-              currency: { type: string, examples: [BOB] }
-              locale: { type: string, examples: [es-BO] }
-              professionalId: { type: [string, 'null'], format: uuid }
-              roles: { type: array, items: { type: string, enum: [OWNER, DOCTOR, RECEPTIONIST] } }
-              permissions:
-                type: array
-                description: La app oculta acciones con esto; la API vuelve a verificar siempre.
-                items: { type: string, examples: [appointments.write] }
-              modules: { type: array, items: { type: string } }
-
-    Warning:
-      type: object
-      required: [id, kind, message]
-      properties:
-        id: { type: string, description: Se devuelve en acknowledgedWarnings. }
-        kind: { type: string, enum: [external_event, source_unavailable, outside_working_hours] }
-        message: { type: string, examples: [Compromiso de 15:00 a 16:00] }
-
-    Availability:
-      type: object
-      required: [free, warnings, complete]
-      properties:
-        free: { type: array, items: { $ref: '#/components/schemas/Interval' } }
-        warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
-        complete: { type: boolean, description: false si falta consultar alguna fuente. }
-
-    ExternalBusy:
-      type: object
-      required: [startsAt, endsAt, effect, title]
-      properties:
-        startsAt: { type: string, format: date-time }
-        endsAt: { type: string, format: date-time }
-        effect: { type: string, enum: [block, warn, inform] }
-        title: { type: string, description: «Compromiso» salvo para quien es dueño del calendario. }
-
-    PatientSummary:
-      type: object
-      required: [id, fullName, maskedPhone]
-      properties:
-        id: { type: string, format: uuid }
-        fullName: { type: string }
-        maskedPhone: { type: [string, 'null'], examples: ['••• ••01'] }
-
-    Suggestion:
-      type: object
-      description: Propuesta a validar; nunca se aplica sola ni usa datos clínicos.
-      required: [patients, services, possibleBlock]
-      properties:
-        patients: { type: array, items: { $ref: '#/components/schemas/PatientSummary' } }
-        services: { type: array, items: { $ref: '#/components/schemas/Reference' } }
-        possibleBlock: { type: boolean }
-
-    Appointment:
-      type: object
+            $ref: "#/components/schemas/CalendarEventView"
+          type: array
+        unavailableSources:
+          description: Calendarios que no respondieron. La disponibilidad es incompleta.
+          items:
+            type: string
+          type: array
       required:
-        [id, number, version, kind, professional, startsAt, endsAt, originalText, adminNote, patient,
-         service, completeness, confirmation, needsReconfirmation, deposit,
-         depositRecordedAt, depositAmountCents, attendance, sync, origin, overlapReview]
+        - events
+        - unavailableSources
+      type: object
+    AppointmentView:
+      description: Turno con lo necesario para mostrarlo sin más consultas.
       properties:
-        id: { type: string, format: uuid }
-        number: { type: integer }
-        version: { type: integer, description: Coincide con ETag; sirve para If-Match desde una lista. }
-        kind: { $ref: '#/components/schemas/Kind' }
-        professional: { $ref: '#/components/schemas/Reference' }
-        startsAt: { type: string, format: date-time }
-        endsAt: { type: string, format: date-time }
-        originalText: { type: [string, 'null'] }
-        adminNote: { type: [string, 'null'] }
-        patient:
-          oneOf: [{ $ref: '#/components/schemas/PatientSummary' }, { type: 'null' }]
-        service:
-          oneOf: [{ $ref: '#/components/schemas/Reference' }, { type: 'null' }]
+        administrativeNote:
+          type: string
+        attention:
+          $ref: "#/components/schemas/AttentionStatus"
         completeness:
-          description: null en los bloqueos.
-          oneOf: [{ $ref: '#/components/schemas/Completeness' }, { type: 'null' }]
-        confirmation: { $ref: '#/components/schemas/ConfirmationStatus' }
-        needsReconfirmation: { type: boolean, description: Confirmó un horario que después cambió. }
+          $ref: "#/components/schemas/Completeness"
+        confirmation:
+          $ref: "#/components/schemas/ConfirmationStatus"
+        contactPreference:
+          $ref: "#/components/schemas/ContactPreference"
+        createdAt:
+          $ref: "#/components/schemas/Instant"
         deposit:
-          description: null en los bloqueos.
-          oneOf: [{ $ref: '#/components/schemas/DepositStatus' }, { type: 'null' }]
-        depositRecordedAt:
-          type: [string, 'null']
-          format: date-time
-          description: Cuándo se marcó como señado. Lo pone el servidor; null si no hay seña.
+          $ref: "#/components/schemas/DepositStatus"
         depositAmountCents:
-          type: [integer, 'null']
-          description: En centavos de la moneda de la organización; null si no se anotó.
-        attendance: { $ref: '#/components/schemas/AttendanceStatus' }
-        sync: { $ref: '#/components/schemas/SyncStatus' }
-        origin: { type: string, enum: [app, google] }
-        overlapReview: { type: boolean, description: Llegó de Google encimado y falta resolverlo. }
-        suggestions: { $ref: '#/components/schemas/Suggestion' }
-
-    NewAppointment:
+          description: Importe de la seña en centavos. Solo si está señado, y puede faltar.
+          type: number
+        depositRecordedAt:
+          $ref: "#/components/schemas/Instant"
+          description: Cuándo se anotó la seña, no cuándo se pagó.
+        end:
+          $ref: "#/components/schemas/Instant"
+        id:
+          type: string
+        organizationId:
+          type: string
+        origin:
+          enum:
+            - app
+            - google
+          type: string
+        originalText:
+          description: Lo que se escribió al reservar. Se conserva tal cual para siempre.
+          type: string
+        patient:
+          properties:
+            firstName:
+              type: string
+            id:
+              type: string
+            lastName:
+              type: string
+            phone:
+              type: string
+          required:
+            - id
+            - firstName
+          type: object
+        patientId:
+          type: string
+        professionalId:
+          type: string
+        serviceId:
+          type: string
+        serviceName:
+          type: string
+        start:
+          $ref: "#/components/schemas/Instant"
+        sync:
+          $ref: "#/components/schemas/SyncStatus"
+        updatedAt:
+          $ref: "#/components/schemas/Instant"
+        version:
+          description: Aumenta en cada cambio. Se envía al editar para no pisar cambios ajenos.
+          type: number
+      required:
+        - attention
+        - completeness
+        - confirmation
+        - createdAt
+        - deposit
+        - end
+        - id
+        - organizationId
+        - origin
+        - originalText
+        - professionalId
+        - start
+        - sync
+        - updatedAt
+        - version
       type: object
-      additionalProperties: false
-      required: [professionalId, startsAt, endsAt]
+    Assignee:
       properties:
-        kind: { $ref: '#/components/schemas/Kind' }
-        professionalId: { type: string, format: uuid }
-        startsAt: { type: string, format: date-time }
-        endsAt: { type: string, format: date-time }
-        originalText: { type: string, maxLength: 300 }
-        adminNote: { type: string, maxLength: 1000 }
-        patientId: { type: string, format: uuid }
-        serviceId: { type: string, format: uuid }
-        deposit: { $ref: '#/components/schemas/DepositStatus', description: Por defecto pending. No se admite en bloqueos. }
-        depositAmountCents: { type: integer, minimum: 1, maximum: 2147483647, description: Solo con deposit received. }
-        acknowledgedWarnings: { type: array, items: { type: string } }
-
-    AppointmentChanges:
+        clinical:
+          description: Sin rol médico ve la tarea, pero no el motivo.
+          type: boolean
+        name:
+          type: string
+        userId:
+          type: string
+      required:
+        - userId
+        - name
+        - clinical
       type: object
-      additionalProperties: false
-      minProperties: 1
+    AttentionStatus:
+      enum:
+        - scheduled
+        - waiting
+        - in_consultation
+        - attended
+        - no_show
+        - cancelled
+      type: string
+    AvailabilityEffect:
+      description: Efecto sobre la disponibilidad. Independiente de si el evento se ve.
+      enum:
+        - block
+        - warn
+        - inform
+        - ignore
+      type: string
+    AvailabilityResult:
       properties:
-        kind: { $ref: '#/components/schemas/Kind' }
-        professionalId: { type: string, format: uuid }
-        startsAt: { type: string, format: date-time }
-        endsAt: { type: string, format: date-time }
-        adminNote: { type: [string, 'null'], maxLength: 1000 }
-        deposit: { $ref: '#/components/schemas/DepositStatus' }
-        depositAmountCents: { type: [integer, 'null'], minimum: 1, maximum: 2147483647, description: Solo con deposit received. Null borra el monto. }
-        acknowledgedWarnings: { type: array, items: { type: string } }
-
+        slots:
+          items:
+            $ref: "#/components/schemas/Slot"
+          type: array
+        unavailableSources:
+          items:
+            type: string
+          type: array
+      required:
+        - slots
+        - unavailableSources
+      type: object
+    AvailabilityWarning:
+      properties:
+        kind:
+          $ref: "#/components/schemas/AvailabilityWarningKind"
+        message:
+          type: string
+      required:
+        - kind
+        - message
+      type: object
+    AvailabilityWarningDetails:
+      properties:
+        warnings:
+          items:
+            $ref: "#/components/schemas/AvailabilityWarning"
+          type: array
+      required:
+        - warnings
+      type: object
+    AvailabilityWarningKind:
+      enum:
+        - event
+        - outside_hours
+        - past
+        - same_patient
+      type: string
+    Branding:
+      description: Marca por organización. Todo campo ausente cae en el tema neutro.
+      properties:
+        colors:
+          properties:
+            accent:
+              description: Detalles decorativos. Nunca para texto pequeño sobre blanco.
+              type: string
+            background:
+              type: string
+            divider:
+              type: string
+            navigation:
+              description: Navegación y encabezados oscuros.
+              type: string
+            primary:
+              description: Acciones principales, selección y enlaces.
+              type: string
+            soft:
+              description: Superficies secundarias.
+              type: string
+            surface:
+              type: string
+            text:
+              type: string
+          required:
+            - primary
+            - navigation
+            - accent
+            - soft
+            - background
+            - surface
+            - text
+            - divider
+          type: object
+        displayName:
+          type: string
+        fonts:
+          properties:
+            body:
+              type: string
+            heading:
+              type: string
+          required:
+            - heading
+            - body
+          type: object
+        logoUrl:
+          type: string
+        monogram:
+          description: Una o dos letras para el isotipo si no hay imagen.
+          type: string
+        tagline:
+          type: string
+      required:
+        - displayName
+        - monogram
+        - colors
+        - fonts
+      type: object
+    CalendarEventView:
+      properties:
+        allDay:
+          type: boolean
+        effect:
+          $ref: "#/components/schemas/AvailabilityEffect"
+        end:
+          $ref: "#/components/schemas/Instant"
+        id:
+          type: string
+        organizationId:
+          type: string
+        sourceId:
+          type: string
+        sourceKind:
+          enum:
+            - practice
+            - personal
+            - family
+            - training
+            - holidays
+          type: string
+        sourceName:
+          type: string
+        start:
+          $ref: "#/components/schemas/Instant"
+        title:
+          type: string
+      required:
+        - allDay
+        - effect
+        - end
+        - id
+        - organizationId
+        - sourceId
+        - sourceKind
+        - sourceName
+        - start
+        - title
+      type: object
+    CalendarSource:
+      properties:
+        effect:
+          $ref: "#/components/schemas/AvailabilityEffect"
+        id:
+          type: string
+        kind:
+          enum:
+            - practice
+            - personal
+            - family
+            - training
+            - holidays
+          type: string
+        name:
+          type: string
+        organizationId:
+          type: string
+        privateToUserId:
+          description: Si está, solo esta persona ve los títulos. El resto ve «Compromiso».
+          type: string
+        visible:
+          type: boolean
+      required:
+        - id
+        - organizationId
+        - name
+        - kind
+        - effect
+        - visible
+      type: object
+    CaptureBlockedDetails:
+      description: "`details` de un `validation` al enviar una foto."
+      properties:
+        reason:
+          enum:
+            - link_expired
+            - link_replaced
+            - link_unconfirmed
+          type: string
+      required:
+        - reason
+      type: object
+    CaptureLink:
+      description: Vinculación temporal entre la visita abierta en la MacBook y el celular.
+      properties:
+        confirmedAt:
+          $ref: "#/components/schemas/Instant"
+          description: Cuándo se corroboró en el celular que la paciente y la visita son las correctas.
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        encounterId:
+          type: string
+        expiresAt:
+          $ref: "#/components/schemas/Instant"
+        id:
+          type: string
+        organizationId:
+          type: string
+        patientId:
+          type: string
+        professionalId:
+          type: string
+        replacedBy:
+          description: "La médica abrió otra vinculación después: esta ya no recibe fotos."
+          type: string
+      required:
+        - id
+        - organizationId
+        - patientId
+        - encounterId
+        - professionalId
+        - createdAt
+        - expiresAt
+      type: object
+    CaptureSession:
+      properties:
+        link:
+          $ref: "#/components/schemas/CaptureLink"
+        patientName:
+          type: string
+        photos:
+          description: Recibidas en esa visita, sin importar desde qué vinculación.
+          items:
+            $ref: "#/components/schemas/Photo"
+          type: array
+        visit:
+          $ref: "#/components/schemas/PhotoVisit"
+      required:
+        - link
+        - patientName
+        - visit
+        - photos
+      type: object
+    ClinicalAlert:
+      properties:
+        id:
+          type: string
+        organizationId:
+          type: string
+        patientId:
+          type: string
+        recordedAt:
+          $ref: "#/components/schemas/Instant"
+        retiredAt:
+          $ref: "#/components/schemas/Instant"
+          description: Ya no corresponde. Se conserva quién y cuándo la retiró.
+        retiredBy:
+          type: string
+        text:
+          type: string
+      required:
+        - id
+        - organizationId
+        - patientId
+        - text
+        - recordedAt
+      type: object
+    ClinicalRecord:
+      properties:
+        alerts:
+          items:
+            $ref: "#/components/schemas/ClinicalAlert"
+          type: array
+        encounters:
+          description: De la más reciente a la más antigua.
+          items:
+            $ref: "#/components/schemas/EncounterView"
+          type: array
+        followUps:
+          items:
+            $ref: "#/components/schemas/FollowUpView"
+          type: array
+        initialSummary:
+          properties:
+            asOf:
+              $ref: "#/components/schemas/LocalDate"
+            authorId:
+              type: string
+            authorName:
+              type: string
+            id:
+              type: string
+            organizationId:
+              type: string
+            patientId:
+              type: string
+            recordedAt:
+              $ref: "#/components/schemas/Instant"
+            source:
+              type: string
+            text:
+              type: string
+          required:
+            - asOf
+            - authorId
+            - authorName
+            - id
+            - organizationId
+            - patientId
+            - recordedAt
+            - source
+            - text
+          type: object
+        openEncounters:
+          description: Consultas sin cerrar, propias o de una colega.
+          items:
+            $ref: "#/components/schemas/EncounterDraftView"
+          type: array
+        planRevisions:
+          description: De la primera a la vigente.
+          items:
+            $ref: "#/components/schemas/PlanRevisionView"
+          type: array
+      required:
+        - alerts
+        - encounters
+        - planRevisions
+        - openEncounters
+        - followUps
+      type: object
+    Completeness:
+      description: Cuatro estados independientes (sección 06). Completar nunca equivale a confirmar.
+      enum:
+        - basic
+        - identified
+        - complete
+      type: string
+    ConfirmationStatus:
+      enum:
+        - not_requested
+        - pending
+        - confirmed
+        - declined
+      type: string
+    ContactPreference:
+      enum:
+        - whatsapp
+        - call
+        - none
+      type: string
+    DecisionKind:
+      enum:
+        - granted
+        - rejected
+        - revoked
+      type: string
+    DecisionScope:
+      anyOf:
+        - properties:
+            kind:
+              const: all
+              type: string
+          required:
+            - kind
+          type: object
+        - properties:
+            encounterId:
+              type: string
+            kind:
+              const: encounter
+              type: string
+          required:
+            - kind
+            - encounterId
+          type: object
+        - properties:
+            kind:
+              const: photos
+              type: string
+            photoIds:
+              items:
+                type: string
+              type: array
+          required:
+            - kind
+            - photoIds
+          type: object
+    DecisionUse:
+      anyOf:
+        - $ref: "#/components/schemas/ImageUse"
+        - const: clinical_documentation
+          type: string
+      description: La documentación clínica registra su fundamento y no habilita ninguna salida.
+    DepositStatus:
+      description: Seña de la reserva. Señar no confirma la asistencia, ni al revés.
+      enum:
+        - pending
+        - received
+      type: string
+    DraftProcedure:
+      properties:
+        copiedFrom:
+          $ref: "#/components/schemas/Instant"
+          description: Visita de la que se copió la estructura. Exige `reviewed` para cerrar.
+        id:
+          type: string
+        name:
+          type: string
+        products:
+          items:
+            $ref: "#/components/schemas/DraftProduct"
+          type: array
+        reviewed:
+          type: boolean
+        serviceId:
+          type: string
+        zoneOptions:
+          description: Zonas para elegir. Ninguna cuenta como tratada hasta marcarla.
+          items:
+            type: string
+          type: array
+        zones:
+          items:
+            type: string
+          type: array
+      required:
+        - id
+        - name
+        - zoneOptions
+        - zones
+        - products
+        - reviewed
+      type: object
+    DraftProduct:
+      properties:
+        amount:
+          description: "Como se escribió: «0,5». Se convierte al cerrar."
+          type: string
+        id:
+          type: string
+        lot:
+          type: string
+        name:
+          type: string
+        previousAmount:
+          description: Lo usado en la visita que se copió. Solo orienta, nunca se carga solo.
+          type: string
+        unit:
+          type: string
+      required:
+        - id
+        - name
+        - amount
+        - unit
+        - lot
+      type: object
+    DuplicateCandidate:
+      properties:
+        patient:
+          $ref: "#/components/schemas/Patient"
+        reason:
+          $ref: "#/components/schemas/DuplicateReason"
+      required:
+        - patient
+        - reason
+      type: object
+    DuplicateReason:
+      enum:
+        - same_phone
+        - same_name
+      type: string
+    Encounter:
+      description: "Visita cerrada. Puede no tener turno previo. Nunca se modifica: se corrige con una enmienda."
+      properties:
+        appointmentId:
+          type: string
+        closedAt:
+          $ref: "#/components/schemas/Instant"
+        evaluation:
+          type: string
+        id:
+          type: string
+        indications:
+          type: string
+        objective:
+          type: string
+        occurredAt:
+          $ref: "#/components/schemas/Instant"
+        organizationId:
+          type: string
+        outcome:
+          $ref: "#/components/schemas/EncounterOutcome"
+          description: Ausente en las visitas de ejemplo anteriores a esta función.
+        patientId:
+          type: string
+        procedures:
+          description: Lo que se hizo de verdad en la visita. Vacío si solo se conversó.
+          items:
+            $ref: "#/components/schemas/Procedure"
+          type: array
+        professionalId:
+          type: string
+        reason:
+          type: string
+      required:
+        - closedAt
+        - id
+        - occurredAt
+        - organizationId
+        - patientId
+        - procedures
+        - professionalId
+        - reason
+      type: object
+    EncounterAmendment:
+      description: Corrección de una visita cerrada. Guarda el contenido completo; el original queda en la visita.
+      properties:
+        authorId:
+          type: string
+        content:
+          $ref: "#/components/schemas/EncounterContent"
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        encounterId:
+          type: string
+        id:
+          type: string
+        number:
+          description: 1 para la primera corrección.
+          type: number
+        organizationId:
+          type: string
+        patientId:
+          type: string
+        reason:
+          type: string
+      required:
+        - id
+        - organizationId
+        - patientId
+        - encounterId
+        - number
+        - content
+        - reason
+        - authorId
+        - createdAt
+      type: object
+    EncounterContent:
+      description: Lo que se escribe en una visita. Es lo único que una enmienda puede corregir.
+      properties:
+        evaluation:
+          type: string
+        indications:
+          type: string
+        objective:
+          type: string
+        procedures:
+          description: Lo que se hizo de verdad en la visita. Vacío si solo se conversó.
+          items:
+            $ref: "#/components/schemas/Procedure"
+          type: array
+        reason:
+          type: string
+      required:
+        - reason
+        - procedures
+      type: object
+    EncounterDraft:
+      description: Consulta abierta. Al cerrarla, la visita conserva este mismo id.
+      properties:
+        appointmentId:
+          type: string
+        content:
+          $ref: "#/components/schemas/EncounterDraftContent"
+        id:
+          type: string
+        occurredAt:
+          $ref: "#/components/schemas/Instant"
+        organizationId:
+          type: string
+        patientId:
+          type: string
+        previousAttention:
+          $ref: "#/components/schemas/AttentionStatus"
+          description: Estado del turno antes de empezar, para devolverlo si se descarta.
+        professionalId:
+          type: string
+        savedAt:
+          $ref: "#/components/schemas/Instant"
+        version:
+          type: number
+      required:
+        - id
+        - organizationId
+        - patientId
+        - professionalId
+        - occurredAt
+        - content
+        - version
+        - savedAt
+      type: object
+    EncounterDraftContent:
+      properties:
+        evaluation:
+          type: string
+        indications:
+          type: string
+        objective:
+          type: string
+        procedures:
+          items:
+            $ref: "#/components/schemas/DraftProcedure"
+          type: array
+        reason:
+          type: string
+      required:
+        - reason
+        - objective
+        - evaluation
+        - procedures
+        - indications
+      type: object
+    EncounterDraftView:
+      properties:
+        appointmentId:
+          type: string
+        content:
+          $ref: "#/components/schemas/EncounterDraftContent"
+        id:
+          type: string
+        occurredAt:
+          $ref: "#/components/schemas/Instant"
+        organizationId:
+          type: string
+        patientId:
+          type: string
+        previousAttention:
+          $ref: "#/components/schemas/AttentionStatus"
+          description: Estado del turno antes de empezar, para devolverlo si se descarta.
+        professionalId:
+          type: string
+        professionalName:
+          type: string
+        savedAt:
+          $ref: "#/components/schemas/Instant"
+        version:
+          type: number
+      required:
+        - content
+        - id
+        - occurredAt
+        - organizationId
+        - patientId
+        - professionalId
+        - professionalName
+        - savedAt
+        - version
+      type: object
+    EncounterOutcome:
+      anyOf:
+        - properties:
+            followUpId:
+              type: string
+            type:
+              enum:
+                - scheduled
+                - follow_up
+              type: string
+          required:
+            - type
+            - followUpId
+          type: object
+        - properties:
+            note:
+              type: string
+            type:
+              const: on_demand
+              type: string
+          required:
+            - type
+          type: object
+      description: HC-04. Agendar y dejar seguimiento quedan unidos a un pendiente; a demanda, no.
+    EncounterView:
+      properties:
+        amendments:
+          description: De la primera a la última. La visita muestra siempre la versión vigente.
+          items:
+            properties:
+              authorId:
+                type: string
+              authorName:
+                type: string
+              content:
+                $ref: "#/components/schemas/EncounterContent"
+              createdAt:
+                $ref: "#/components/schemas/Instant"
+              encounterId:
+                type: string
+              id:
+                type: string
+              number:
+                description: 1 para la primera corrección.
+                type: number
+              organizationId:
+                type: string
+              patientId:
+                type: string
+              reason:
+                type: string
+            required:
+              - authorId
+              - authorName
+              - content
+              - createdAt
+              - encounterId
+              - id
+              - number
+              - organizationId
+              - patientId
+              - reason
+            type: object
+          type: array
+        appointmentId:
+          type: string
+        closedAt:
+          $ref: "#/components/schemas/Instant"
+        evaluation:
+          type: string
+        id:
+          type: string
+        indications:
+          type: string
+        objective:
+          type: string
+        occurredAt:
+          $ref: "#/components/schemas/Instant"
+        organizationId:
+          type: string
+        original:
+          $ref: "#/components/schemas/EncounterContent"
+          description: Contenido al cerrar. Solo si hubo correcciones.
+        outcome:
+          $ref: "#/components/schemas/EncounterOutcome"
+          description: Ausente en las visitas de ejemplo anteriores a esta función.
+        patientId:
+          type: string
+        procedures:
+          description: Lo que se hizo de verdad en la visita. Vacío si solo se conversó.
+          items:
+            $ref: "#/components/schemas/Procedure"
+          type: array
+        professionalId:
+          type: string
+        professionalName:
+          type: string
+        reason:
+          type: string
+      required:
+        - amendments
+        - closedAt
+        - id
+        - occurredAt
+        - organizationId
+        - patientId
+        - procedures
+        - professionalId
+        - professionalName
+        - reason
+      type: object
+    FollowUpKind:
+      description: "`next_visit` nace al agendar desde la consulta: si el turno se cae, lo acordado no se pierde."
+      enum:
+        - control
+        - session
+        - reassessment
+        - next_visit
+      type: string
+    FollowUpStatus:
+      enum:
+        - open
+        - scheduled
+        - resolved
+      type: string
+    FollowUpView:
+      properties:
+        appointmentId:
+          type: string
+        appointmentStart:
+          $ref: "#/components/schemas/Instant"
+          description: Turno vinculado, si sigue vigente.
+        candidate:
+          description: Otro turno futuro de la paciente, que puede ser este mismo control.
+          properties:
+            id:
+              type: string
+            start:
+              $ref: "#/components/schemas/Instant"
+          required:
+            - id
+            - start
+          type: object
+        contactPreference:
+          $ref: "#/components/schemas/ContactPreference"
+          description: Lo último que indicó la paciente al reservar.
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        encounterId:
+          description: Visita en la que se acordó.
+          type: string
+        id:
+          type: string
+        interrupted:
+          description: Se agendó, pero el turno se canceló, no vino o pasó a otra paciente.
+          type: boolean
+        kind:
+          $ref: "#/components/schemas/FollowUpKind"
+        organizationId:
+          type: string
+        patient:
+          properties:
+            firstName:
+              type: string
+            id:
+              type: string
+            lastName:
+              type: string
+            phone:
+              type: string
+          required:
+            - id
+            - firstName
+          type: object
+        patientId:
+          type: string
+        reason:
+          description: Ausente si quien mira no puede leer la historia.
+          type: string
+        resolvedAt:
+          $ref: "#/components/schemas/Instant"
+        resolvedBy:
+          type: string
+        responsibleName:
+          type: string
+        responsibleUserId:
+          type: string
+        reviewOn:
+          $ref: "#/components/schemas/LocalDate"
+        status:
+          $ref: "#/components/schemas/FollowUpStatus"
+        updatedAt:
+          $ref: "#/components/schemas/Instant"
+        version:
+          type: number
+      required:
+        - createdAt
+        - encounterId
+        - id
+        - interrupted
+        - kind
+        - organizationId
+        - patient
+        - patientId
+        - responsibleName
+        - responsibleUserId
+        - reviewOn
+        - status
+        - updatedAt
+        - version
+      type: object
+    GoogleEvent:
+      description: Evento del Google simulado.
+      properties:
+        appointmentId:
+          description: "Vínculo con el turno. Es único: un turno nunca tiene dos eventos."
+          type: string
+        description:
+          type: string
+        end:
+          $ref: "#/components/schemas/Instant"
+        history:
+          description: Versiones del evento. La primera es la original.
+          items:
+            $ref: "#/components/schemas/GoogleEventVersion"
+          type: array
+        id:
+          type: string
+        organizationId:
+          type: string
+        start:
+          $ref: "#/components/schemas/Instant"
+        status:
+          enum:
+            - confirmed
+            - cancelled
+          type: string
+        summary:
+          type: string
+      required:
+        - id
+        - organizationId
+        - summary
+        - description
+        - start
+        - end
+        - status
+        - history
+      type: object
+    GoogleEventVersion:
+      properties:
+        at:
+          $ref: "#/components/schemas/Instant"
+        by:
+          enum:
+            - google
+            - app
+          type: string
+        summary:
+          type: string
+      required:
+        - at
+        - summary
+        - by
+      type: object
+    GoogleEventView:
+      properties:
+        event:
+          anyOf:
+            - $ref: "#/components/schemas/GoogleEvent"
+            - type: "null"
+        pending:
+          description: Hay un cambio que todavía no llegó a Google.
+          type: boolean
+      required:
+        - event
+        - pending
+      type: object
+    ImageDecision:
+      description: Cada cambio agrega una fila. Nunca se corrige ni se borra la anterior.
+      properties:
+        decision:
+          $ref: "#/components/schemas/DecisionKind"
+        evidence:
+          description: "Respaldo: documento firmado, conversación, etc."
+          type: string
+        expiresOn:
+          $ref: "#/components/schemas/LocalDate"
+          description: Último día en que vale una autorización.
+        id:
+          type: string
+        organizationId:
+          type: string
+        patientId:
+          type: string
+        recordedAt:
+          $ref: "#/components/schemas/Instant"
+        recordedBy:
+          type: string
+        scope:
+          $ref: "#/components/schemas/DecisionScope"
+        sequence:
+          description: "Orden dentro de la paciente: vale la última que alcanza a la foto."
+          type: number
+        use:
+          $ref: "#/components/schemas/DecisionUse"
+      required:
+        - id
+        - organizationId
+        - patientId
+        - sequence
+        - use
+        - decision
+        - scope
+        - evidence
+        - recordedBy
+        - recordedAt
+      type: object
+    ImageUse:
+      enum:
+        - show_to_patients
+        - social_media
+        - teaching
+      type: string
+    Instant:
+      description: Fecha y hora en UTC (ISO 8601, terminada en Z).
+      type: string
+      format: date-time
+    LocalDate:
+      type: string
+      format: date
+      description: Fecha en la zona horaria de la organización.
+    LocalTime:
+      type: string
+      description: Hora HH:mm en la zona horaria de la organización.
+    Membership:
+      properties:
+        organization:
+          $ref: "#/components/schemas/Organization"
+        professionalId:
+          description: Presente si la persona atiende pacientes en esta organización.
+          type: string
+        roles:
+          items:
+            $ref: "#/components/schemas/OrganizationRole"
+          type: array
+      required:
+        - organization
+        - roles
+      type: object
+    ModuleKey:
+      enum:
+        - google_calendar
+        - icloud_calendar
+        - whatsapp
+        - follow_ups
+      type: string
+    NoCareRelationshipDetails:
+      description: "`details` de un `permission_denied` cuando el rol alcanza pero falta la relación asistencial."
+      properties:
+        reason:
+          const: no_care_relationship
+          type: string
+      required:
+        - reason
+      type: object
+    OpenEncounter:
+      description: Consulta propia sin cerrar, para la bandeja.
+      properties:
+        id:
+          type: string
+        occurredAt:
+          type: string
+        patientId:
+          type: string
+        patientName:
+          type: string
+        reason:
+          type: string
+      required:
+        - id
+        - patientId
+        - patientName
+        - occurredAt
+        - reason
+      type: object
+    Organization:
+      properties:
+        branding:
+          $ref: "#/components/schemas/Branding"
+        currency:
+          type: string
+        id:
+          type: string
+        locale:
+          type: string
+        modules:
+          items:
+            $ref: "#/components/schemas/ModuleKey"
+          type: array
+        name:
+          type: string
+        slug:
+          type: string
+        status:
+          enum:
+            - active
+            - suspended
+          type: string
+        timezone:
+          type: string
+      required:
+        - id
+        - slug
+        - name
+        - timezone
+        - currency
+        - locale
+        - branding
+        - modules
+        - status
+      type: object
+    OrganizationRole:
+      description: Roles con permisos asignados en esta versión.
+      enum:
+        - OWNER
+        - DOCTOR
+        - RECEPTIONIST
+      type: string
+    Patient:
+      description: Ficha administrativa. Lo clínico vive aparte y tiene otros permisos.
+      properties:
+        administrativeNote:
+          type: string
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        email:
+          type: string
+        firstName:
+          type: string
+        id:
+          type: string
+        lastName:
+          type: string
+        organizationId:
+          type: string
+        phone:
+          type: string
+        updatedAt:
+          $ref: "#/components/schemas/Instant"
+        version:
+          type: number
+      required:
+        - id
+        - organizationId
+        - firstName
+        - createdAt
+        - updatedAt
+        - version
+      type: object
+    PatientOption:
+      properties:
+        firstName:
+          type: string
+        id:
+          type: string
+        lastName:
+          type: string
+        phone:
+          type: string
+      required:
+        - id
+        - firstName
+      type: object
+    PatientPage:
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Patient"
+          type: array
+        total:
+          type: number
+      required:
+        - items
+        - total
+      type: object
+    Photo:
+      description: Registro de una toma. La imagen se pide aparte y nunca viaja en una lista.
+      properties:
+        encounterId:
+          type: string
+        id:
+          type: string
+        organizationId:
+          type: string
+        patientId:
+          type: string
+        takenAt:
+          $ref: "#/components/schemas/Instant"
+        takenBy:
+          type: string
+        view:
+          $ref: "#/components/schemas/PhotoView"
+        voided:
+          description: Guardada por error. Se conserva la constancia, pero la imagen no se entrega más.
+          properties:
+            at:
+              $ref: "#/components/schemas/Instant"
+            by:
+              type: string
+            reason:
+              type: string
+          required:
+            - at
+            - by
+            - reason
+          type: object
+        zone:
+          $ref: "#/components/schemas/PhotoZone"
+      required:
+        - id
+        - organizationId
+        - patientId
+        - encounterId
+        - zone
+        - view
+        - takenAt
+        - takenBy
+      type: object
+    PhotoCopy:
+      description: Constancia de cada copia que salió de la historia.
+      properties:
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        createdBy:
+          type: string
+        decisionId:
+          type: string
+        id:
+          type: string
+        organizationId:
+          type: string
+        patientId:
+          type: string
+        photoId:
+          type: string
+        use:
+          $ref: "#/components/schemas/ImageUse"
+      required:
+        - id
+        - organizationId
+        - patientId
+        - photoId
+        - use
+        - decisionId
+        - createdBy
+        - createdAt
+      type: object
+    PhotoRecord:
+      properties:
+        copies:
+          items:
+            properties:
+              authorName:
+                type: string
+              createdAt:
+                $ref: "#/components/schemas/Instant"
+              createdBy:
+                type: string
+              decisionId:
+                type: string
+              id:
+                type: string
+              organizationId:
+                type: string
+              patientId:
+                type: string
+              photoId:
+                type: string
+              use:
+                $ref: "#/components/schemas/ImageUse"
+            required:
+              - authorName
+              - createdAt
+              - createdBy
+              - decisionId
+              - id
+              - organizationId
+              - patientId
+              - photoId
+              - use
+            type: object
+          type: array
+        decisions:
+          description: De la primera a la vigente.
+          items:
+            properties:
+              authorName:
+                type: string
+              decision:
+                $ref: "#/components/schemas/DecisionKind"
+              evidence:
+                description: "Respaldo: documento firmado, conversación, etc."
+                type: string
+              expiresOn:
+                $ref: "#/components/schemas/LocalDate"
+                description: Último día en que vale una autorización.
+              id:
+                type: string
+              organizationId:
+                type: string
+              patientId:
+                type: string
+              recordedAt:
+                $ref: "#/components/schemas/Instant"
+              recordedBy:
+                type: string
+              scope:
+                $ref: "#/components/schemas/DecisionScope"
+              sequence:
+                description: "Orden dentro de la paciente: vale la última que alcanza a la foto."
+                type: number
+              use:
+                $ref: "#/components/schemas/DecisionUse"
+            required:
+              - authorName
+              - decision
+              - evidence
+              - id
+              - organizationId
+              - patientId
+              - recordedAt
+              - recordedBy
+              - scope
+              - sequence
+              - use
+            type: object
+          type: array
+        photos:
+          items:
+            properties:
+              authorName:
+                type: string
+              encounterId:
+                type: string
+              id:
+                type: string
+              organizationId:
+                type: string
+              patientId:
+                type: string
+              takenAt:
+                $ref: "#/components/schemas/Instant"
+              takenBy:
+                type: string
+              view:
+                $ref: "#/components/schemas/PhotoView"
+              voided:
+                description: Guardada por error. Se conserva la constancia, pero la imagen no se entrega más.
+                properties:
+                  at:
+                    $ref: "#/components/schemas/Instant"
+                  by:
+                    type: string
+                  reason:
+                    type: string
+                required:
+                  - at
+                  - by
+                  - reason
+                type: object
+              zone:
+                $ref: "#/components/schemas/PhotoZone"
+            required:
+              - authorName
+              - encounterId
+              - id
+              - organizationId
+              - patientId
+              - takenAt
+              - takenBy
+              - view
+              - zone
+            type: object
+          type: array
+        visits:
+          description: De la más reciente a la más antigua, igual que las fotos.
+          items:
+            $ref: "#/components/schemas/PhotoVisit"
+          type: array
+        voidedPhotos:
+          items:
+            properties:
+              encounterId:
+                type: string
+              id:
+                type: string
+              organizationId:
+                type: string
+              patientId:
+                type: string
+              takenAt:
+                $ref: "#/components/schemas/Instant"
+              takenBy:
+                type: string
+              view:
+                $ref: "#/components/schemas/PhotoView"
+              voided:
+                properties:
+                  at:
+                    $ref: "#/components/schemas/Instant"
+                  authorName:
+                    type: string
+                  reason:
+                    type: string
+                required:
+                  - at
+                  - reason
+                  - authorName
+                type: object
+              zone:
+                $ref: "#/components/schemas/PhotoZone"
+            required:
+              - encounterId
+              - id
+              - organizationId
+              - patientId
+              - takenAt
+              - takenBy
+              - view
+              - voided
+              - zone
+            type: object
+          type: array
+      required:
+        - visits
+        - photos
+        - voidedPhotos
+        - decisions
+        - copies
+      type: object
+    PhotoView:
+      enum:
+        - front
+        - oblique_left
+        - oblique_right
+        - profile_left
+        - profile_right
+      type: string
+    PhotoVisit:
+      description: Lo que hace falta de una visita para ubicar sus fotos.
+      properties:
+        id:
+          type: string
+        occurredAt:
+          $ref: "#/components/schemas/Instant"
+        open:
+          description: Consulta sin cerrar.
+          type: boolean
+        procedures:
+          items:
+            type: string
+          type: array
+        reason:
+          type: string
+      required:
+        - id
+        - occurredAt
+        - reason
+        - procedures
+        - open
+      type: object
+    PhotoZone:
+      enum:
+        - full_face
+        - upper_third
+        - eyes
+        - cheeks
+        - lips
+        - jawline
+        - neck
+        - body
+      type: string
+    PlanRevision:
+      description: Cada cambio guarda el plan completo en una fila nueva. Nunca se pisa la anterior.
+      properties:
+        authorId:
+          type: string
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        encounterId:
+          description: Visita en la que se decidió el cambio, si fue en una.
+          type: string
+        id:
+          type: string
+        organizationId:
+          type: string
+        patientId:
+          type: string
+        revision:
+          type: number
+        steps:
+          items:
+            $ref: "#/components/schemas/PlanStep"
+          type: array
+      required:
+        - id
+        - organizationId
+        - patientId
+        - revision
+        - steps
+        - authorId
+        - createdAt
+      type: object
+    PlanRevisionView:
+      properties:
+        authorId:
+          type: string
+        authorName:
+          type: string
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        encounterId:
+          description: Visita en la que se decidió el cambio, si fue en una.
+          type: string
+        id:
+          type: string
+        organizationId:
+          type: string
+        patientId:
+          type: string
+        revision:
+          type: number
+        steps:
+          items:
+            $ref: "#/components/schemas/PlanStep"
+          type: array
+      required:
+        - authorId
+        - authorName
+        - createdAt
+        - id
+        - organizationId
+        - patientId
+        - revision
+        - steps
+      type: object
+    PlanStep:
+      properties:
+        encounterId:
+          description: Visita donde se realizó. Obligatoria si `status` es `done`, ausente si no.
+          type: string
+        id:
+          type: string
+        note:
+          type: string
+        status:
+          $ref: "#/components/schemas/PlanStepStatus"
+        timeframe:
+          description: "Plazo en palabras: «en 4 meses». No reserva ni crea un pendiente."
+          type: string
+        title:
+          type: string
+      required:
+        - id
+        - title
+        - status
+      type: object
+    PlanStepStatus:
+      description: HC-03. Conversar, acordar y realizar son hechos distintos y ninguno implica al otro.
+      enum:
+        - discussed
+        - agreed
+        - done
+      type: string
+    PlatformRole:
+      const: SUPER_ADMIN
+      type: string
+    Procedure:
+      properties:
+        name:
+          type: string
+        products:
+          items:
+            $ref: "#/components/schemas/ProductUse"
+          type: array
+        serviceId:
+          description: Servicio del catálogo, para filtrar. El nombre queda como se registró.
+          type: string
+        zones:
+          items:
+            type: string
+          type: array
+      required:
+        - name
+        - zones
+        - products
+      type: object
+    ProcedureTemplate:
+      description: "Estructura reutilizable por procedimiento. No lleva cantidades: son de cada sesión."
+      properties:
+        id:
+          type: string
+        indications:
+          type: string
+        name:
+          type: string
+        organizationId:
+          type: string
+        products:
+          items:
+            properties:
+              name:
+                type: string
+              unit:
+                type: string
+            required:
+              - name
+              - unit
+            type: object
+          type: array
+        serviceId:
+          type: string
+        version:
+          type: number
+        zones:
+          items:
+            type: string
+          type: array
+      required:
+        - id
+        - organizationId
+        - name
+        - zones
+        - products
+        - version
+      type: object
+    ProductUse:
+      properties:
+        amount:
+          type: number
+        lot:
+          description: "Opcional: «lotes si corresponden»."
+          type: string
+        name:
+          type: string
+        unit:
+          type: string
+      required:
+        - name
+        - amount
+        - unit
+      type: object
+    Professional:
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        organizationId:
+          type: string
+        userId:
+          type: string
+        workingHours:
+          items:
+            $ref: "#/components/schemas/WorkingHours"
+          type: array
+      required:
+        - id
+        - organizationId
+        - name
+        - workingHours
+      type: object
+    ReconciliationAppointment:
+      properties:
+        administrativeNote:
+          type: string
+        attention:
+          $ref: "#/components/schemas/AttentionStatus"
+        completeness:
+          $ref: "#/components/schemas/Completeness"
+        confirmation:
+          $ref: "#/components/schemas/ConfirmationStatus"
+        contactPreference:
+          $ref: "#/components/schemas/ContactPreference"
+        convertedFromEventId:
+          description: Era un evento suelto del calendario y se clasificó como turno.
+          type: string
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        deposit:
+          $ref: "#/components/schemas/DepositStatus"
+        depositAmountCents:
+          description: Importe de la seña en centavos. Solo si está señado, y puede faltar.
+          type: number
+        depositRecordedAt:
+          $ref: "#/components/schemas/Instant"
+          description: Cuándo se anotó la seña, no cuándo se pagó.
+        end:
+          $ref: "#/components/schemas/Instant"
+        id:
+          type: string
+        organizationId:
+          type: string
+        origin:
+          enum:
+            - app
+            - google
+          type: string
+        originalText:
+          description: Lo que se escribió al reservar. Se conserva tal cual para siempre.
+          type: string
+        patient:
+          properties:
+            firstName:
+              type: string
+            id:
+              type: string
+            lastName:
+              type: string
+            phone:
+              type: string
+          required:
+            - id
+            - firstName
+          type: object
+        patientId:
+          type: string
+        professionalId:
+          type: string
+        serviceId:
+          type: string
+        serviceName:
+          type: string
+        start:
+          $ref: "#/components/schemas/Instant"
+        suggestion:
+          $ref: "#/components/schemas/Suggestion"
+        sync:
+          $ref: "#/components/schemas/SyncStatus"
+        updatedAt:
+          $ref: "#/components/schemas/Instant"
+        version:
+          description: Aumenta en cada cambio. Se envía al editar para no pisar cambios ajenos.
+          type: number
+      required:
+        - attention
+        - completeness
+        - confirmation
+        - createdAt
+        - deposit
+        - end
+        - id
+        - organizationId
+        - origin
+        - originalText
+        - professionalId
+        - start
+        - suggestion
+        - sync
+        - updatedAt
+        - version
+      type: object
+    ReconciliationEvent:
+      properties:
+        allDay:
+          type: boolean
+        classifiedAsBlock:
+          type: boolean
+        effect:
+          $ref: "#/components/schemas/AvailabilityEffect"
+        end:
+          $ref: "#/components/schemas/Instant"
+        id:
+          type: string
+        organizationId:
+          type: string
+        possibleBlock:
+          type: boolean
+        sourceId:
+          type: string
+        sourceKind:
+          enum:
+            - practice
+            - personal
+            - family
+            - training
+            - holidays
+          type: string
+        sourceName:
+          type: string
+        start:
+          $ref: "#/components/schemas/Instant"
+        title:
+          type: string
+      required:
+        - allDay
+        - classifiedAsBlock
+        - effect
+        - end
+        - id
+        - organizationId
+        - possibleBlock
+        - sourceId
+        - sourceKind
+        - sourceName
+        - start
+        - title
+      type: object
+    ReconciliationWeek:
+      properties:
+        appointments:
+          items:
+            $ref: "#/components/schemas/ReconciliationAppointment"
+          type: array
+        events:
+          items:
+            $ref: "#/components/schemas/ReconciliationEvent"
+          type: array
+      required:
+        - appointments
+        - events
+      type: object
+    SameDayDetails:
+      description: "Otro turno de la misma paciente ese día: puede ser el mismo, anotado dos veces."
+      properties:
+        appointments:
+          items:
+            $ref: "#/components/schemas/AppointmentView"
+          type: array
+      required:
+        - appointments
+      type: object
+    Service:
+      description: Servicio reservable. Lo realmente realizado pertenece a la historia clínica.
+      properties:
+        aliases:
+          description: Abreviaturas y formas de escribirlo. Diccionario editable por organización.
+          items:
+            type: string
+          type: array
+        durationMin:
+          type: number
+        id:
+          type: string
+        name:
+          type: string
+        organizationId:
+          type: string
+      required:
+        - id
+        - organizationId
+        - name
+        - durationMin
+        - aliases
+      type: object
+    Session:
+      properties:
+        memberships:
+          items:
+            $ref: "#/components/schemas/Membership"
+          type: array
+        user:
+          $ref: "#/components/schemas/User"
+      required:
+        - user
+        - memberships
+      type: object
+    Slot:
+      properties:
+        end:
+          $ref: "#/components/schemas/Instant"
+        start:
+          $ref: "#/components/schemas/Instant"
+        warnings:
+          items:
+            $ref: "#/components/schemas/AvailabilityWarning"
+          type: array
+      required:
+        - start
+        - end
+        - warnings
+      type: object
+    SlotTakenDetails:
+      properties:
+        alternatives:
+          items:
+            $ref: "#/components/schemas/Slot"
+          type: array
+      required:
+        - alternatives
+      type: object
+    Suggestion:
+      description: Propuesta a validar. Nunca se aplica sola ni usa antecedentes clínicos.
+      properties:
+        candidateCount:
+          type: number
+        hint:
+          description: Lo que el texto no alcanza a decir.
+          type: string
+        patient:
+          $ref: "#/components/schemas/PatientOption"
+          description: Solo si hay una única coincidencia posible.
+        patientQuery:
+          description: Parte del texto que parece un nombre. Sirve para buscar o para crear la ficha.
+          type: string
+        phone:
+          type: string
+        serviceId:
+          type: string
+      required:
+        - patientQuery
+        - candidateCount
+      type: object
+    SyncStatus:
+      enum:
+        - synced
+        - pending
+        - error
+        - conflict
+      type: string
+    UseBlockedDetails:
+      description: "`details` de un `permission_denied` al pedir una copia."
+      properties:
+        reason:
+          const: image_use_not_authorized
+          type: string
+        state:
+          $ref: "#/components/schemas/UseState"
+      required:
+        - reason
+        - state
+      type: object
+    UseState:
+      enum:
+        - unrecorded
+        - granted
+        - rejected
+        - revoked
+        - expired
+      type: string
+    User:
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        platformRole:
+          $ref: "#/components/schemas/PlatformRole"
+      required:
+        - id
+        - name
+      type: object
+    WorkingHours:
+      description: Jornada laboral. Varias filas por día expresan el corte del mediodía.
+      properties:
+        from:
+          $ref: "#/components/schemas/LocalTime"
+        to:
+          $ref: "#/components/schemas/LocalTime"
+        weekday:
+          description: 0 = domingo … 6 = sábado.
+          type: number
+      required:
+        - weekday
+        - from
+        - to
+      type: object
+    AppointmentInput:
+      type: object
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        professionalId:
+          type: string
+          minLength: 1
+        originalText:
+          default: ""
+          type: string
+          maxLength: 200
+        patientId:
+          type: string
+        serviceId:
+          type: string
+        administrativeNote:
+          type: string
+          maxLength: 500
+        contactPreference:
+          type: string
+          enum:
+            - whatsapp
+            - call
+            - none
+        followUpId:
+          type: string
+        deposit:
+          default: pending
+          type: string
+          enum:
+            - pending
+            - received
+        depositAmountCents:
+          type: integer
+          exclusiveMinimum: 0
+          maximum: 100000000
+          description: En centavos de la moneda de la organización.
+        acceptWarnings:
+          default: false
+          type: boolean
+          description: La persona ya vio las advertencias y decidió seguir.
+      required:
+        - start
+        - end
+        - professionalId
+      description: Con originalText, patientId o ambos. Duración de 5 minutos a 12 horas. El monto exige deposit received.
+    AppointmentPatch:
+      type: object
+      properties:
+        version:
+          type: integer
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        professionalId:
+          type: string
+          minLength: 1
+        patientId:
+          type:
+            - string
+            - "null"
+        serviceId:
+          type:
+            - string
+            - "null"
+        administrativeNote:
+          anyOf:
+            - type: string
+              maxLength: 500
+            - type: "null"
+        contactPreference:
+          anyOf:
+            - type: string
+              enum:
+                - whatsapp
+                - call
+                - none
+            - type: "null"
+        confirmation:
+          type: string
+          enum:
+            - not_requested
+            - pending
+            - confirmed
+            - declined
+        deposit:
+          type: string
+          enum:
+            - pending
+            - received
+        depositAmountCents:
+          anyOf:
+            - type: integer
+              exclusiveMinimum: 0
+              maximum: 100000000
+            - type: "null"
+          description: En centavos de la moneda de la organización.
+        attention:
+          type: string
+          enum:
+            - scheduled
+            - waiting
+            - in_consultation
+            - attended
+            - no_show
+            - cancelled
+        acceptWarnings:
+          default: false
+          type: boolean
+      required:
+        - version
+      description: Null borra el dato; ausente lo deja como está. start y end van juntos.
+    PatientInput:
+      type: object
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        lastName:
+          type: string
+          maxLength: 80
+        phone:
+          type: string
+          maxLength: 24
+        email:
+          type: string
+          maxLength: 120
+        administrativeNote:
+          type: string
+          maxLength: 500
+        acceptDuplicates:
+          default: false
+          type: boolean
+      required:
+        - firstName
+    PatientPatch:
+      type: object
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        lastName:
+          type: string
+          maxLength: 80
+        phone:
+          type: string
+          maxLength: 24
+        email:
+          type: string
+          maxLength: 120
+        administrativeNote:
+          type: string
+          maxLength: 500
+        version:
+          type: integer
+      required:
+        - firstName
+        - version
     Completion:
       type: object
-      additionalProperties: false
-      description: Exactamente uno de patientId o newPatient.
       properties:
-        patientId: { type: string, format: uuid }
-        newPatient: { $ref: '#/components/schemas/NewPatient' }
-        serviceId: { type: string, format: uuid }
-        professionalId: { type: string, format: uuid }
-      oneOf:
-        - required: [patientId]
-        - required: [newPatient]
-
-    NewPatient:
-      type: object
-      additionalProperties: false
-      required: [firstName]
-      properties:
-        firstName: { type: string, minLength: 1, maxLength: 80 }
-        lastName: { type: string, maxLength: 80 }
-        phone: { type: string, maxLength: 30, description: 'Como se escribió; la API lo normaliza (+591 por defecto en Corvera).' }
-        email: { type: string, format: email }
-        birthDate: { type: string, format: date }
-        adminNote: { type: string, maxLength: 1000 }
-        allowDuplicate: { type: boolean, default: false }
-
-    PatientChanges:
-      type: object
-      additionalProperties: false
-      minProperties: 1
-      properties:
-        firstName: { type: string, minLength: 1, maxLength: 80 }
-        lastName: { type: [string, 'null'], maxLength: 80 }
-        phone: { type: [string, 'null'], maxLength: 30 }
-        email: { type: [string, 'null'], format: email }
-        birthDate: { type: [string, 'null'], format: date }
-        adminNote: { type: [string, 'null'], maxLength: 1000 }
-        contactPermission: { type: string, enum: [unknown, granted, denied] }
-        archived: { type: boolean }
-
-    Patient:
-      type: object
-      required: [id, version, firstName, lastName, phone, email, birthDate, adminNote, contactPermission, archived]
-      properties:
-        id: { type: string, format: uuid }
-        version: { type: integer }
-        firstName: { type: string }
-        lastName: { type: [string, 'null'] }
-        phone: { type: [string, 'null'] }
-        email: { type: [string, 'null'] }
-        birthDate: { type: [string, 'null'], format: date }
-        adminNote: { type: [string, 'null'] }
-        contactPermission: { type: string, enum: [unknown, granted, denied] }
-        archived: { type: boolean }
-
-    Problem:
-      type: object
-      description: Formato RFC 9457. La app decide por code, no por el texto.
-      required: [type, title, status, code]
-      properties:
-        type: { type: string }
-        title: { type: string }
-        status: { type: integer }
-        code:
+        version:
+          type: integer
+        patientId:
           type: string
-          enum: [unauthenticated, permission_denied, not_found, validation_failed, slot_taken,
-                 availability_warning, possible_duplicate, invalid_state, version_mismatch,
-                 version_required, idempotency_key_reused]
-        requestId: { type: string, format: uuid }
-        fields:
+          minLength: 1
+        serviceId:
+          type: string
+          minLength: 1
+        acceptSameDay:
+          default: false
+          type: boolean
+      required:
+        - version
+        - patientId
+    Unlink:
+      type: object
+      properties:
+        version:
+          type: integer
+        serviceId:
+          type: string
+          minLength: 1
+      required:
+        - version
+    Classification:
+      type: object
+      properties:
+        as:
+          type: string
+          enum:
+            - block
+            - appointment
+      required:
+        - as
+    Aliases:
+      type: object
+      properties:
+        aliases:
+          maxItems: 20
+          type: array
+          items:
+            type: string
+            minLength: 2
+            maxLength: 40
+      required:
+        - aliases
+    PlanRequest:
+      type: object
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 0
+        change:
+          oneOf:
+            - type: object
+              properties:
+                type:
+                  type: string
+                  const: add
+                status:
+                  type: string
+                  enum:
+                    - discussed
+                    - agreed
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                timeframe:
+                  type: string
+                  maxLength: 60
+                note:
+                  type: string
+                  maxLength: 500
+              required:
+                - type
+                - status
+                - title
+            - type: object
+              properties:
+                type:
+                  type: string
+                  const: edit
+                stepId:
+                  type: string
+                  minLength: 1
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                timeframe:
+                  type: string
+                  maxLength: 60
+                note:
+                  type: string
+                  maxLength: 500
+              required:
+                - type
+                - stepId
+                - title
+            - type: object
+              properties:
+                type:
+                  type: string
+                  const: move
+                stepId:
+                  type: string
+                  minLength: 1
+                direction:
+                  type: string
+                  enum:
+                    - up
+                    - down
+              required:
+                - type
+                - stepId
+                - direction
+            - type: object
+              properties:
+                type:
+                  type: string
+                  const: set_status
+                stepId:
+                  type: string
+                  minLength: 1
+                status:
+                  type: string
+                  enum:
+                    - discussed
+                    - agreed
+              required:
+                - type
+                - stepId
+                - status
+            - type: object
+              properties:
+                type:
+                  type: string
+                  const: complete
+                stepId:
+                  type: string
+                  minLength: 1
+                encounterId:
+                  type: string
+                  minLength: 1
+              required:
+                - type
+                - stepId
+                - encounterId
+            - type: object
+              properties:
+                type:
+                  type: string
+                  const: remove
+                stepId:
+                  type: string
+                  minLength: 1
+              required:
+                - type
+                - stepId
+        encounterId:
+          type: string
+      required:
+        - baseRevision
+        - change
+    InitialSummaryInput:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        asOf:
+          type: string
+          format: date
+        source:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+        - text
+        - asOf
+        - source
+    AccessGrantInput:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+        - reason
+    StartEncounter:
+      type: object
+      properties:
+        appointmentId:
+          type: string
+    SaveDraft:
+      type: object
+      properties:
+        version:
+          type: integer
+        content:
+          type: object
+          properties:
+            reason:
+              type: string
+              maxLength: 10000
+            objective:
+              type: string
+              maxLength: 10000
+            evaluation:
+              type: string
+              maxLength: 10000
+            procedures:
+              maxItems: 50
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    minLength: 1
+                  serviceId:
+                    type: string
+                  name:
+                    type: string
+                    maxLength: 500
+                  zoneOptions:
+                    type: array
+                    items:
+                      type: string
+                      maxLength: 200
+                  zones:
+                    type: array
+                    items:
+                      type: string
+                      maxLength: 200
+                  products:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          minLength: 1
+                        name:
+                          type: string
+                          maxLength: 500
+                        amount:
+                          type: string
+                          maxLength: 50
+                        unit:
+                          type: string
+                          maxLength: 100
+                        lot:
+                          type: string
+                          maxLength: 200
+                        previousAmount:
+                          type: string
+                          maxLength: 200
+                      required:
+                        - id
+                        - name
+                        - amount
+                        - unit
+                        - lot
+                  copiedFrom:
+                    type: string
+                  reviewed:
+                    type: boolean
+                required:
+                  - id
+                  - name
+                  - zoneOptions
+                  - zones
+                  - products
+                  - reviewed
+            indications:
+              type: string
+              maxLength: 10000
+          required:
+            - reason
+            - objective
+            - evaluation
+            - procedures
+            - indications
+      required:
+        - version
+        - content
+    CloseEncounter:
+      type: object
+      properties:
+        version:
+          type: integer
+        outcome:
+          oneOf:
+            - type: object
+              properties:
+                type:
+                  type: string
+                  const: scheduled
+                appointmentId:
+                  type: string
+                appointment:
+                  type: object
+                  properties:
+                    start:
+                      type: string
+                      format: date-time
+                    end:
+                      type: string
+                      format: date-time
+                    serviceId:
+                      type: string
+                    acceptWarnings:
+                      default: false
+                      type: boolean
+                  required:
+                    - start
+                    - end
+              required:
+                - type
+            - type: object
+              properties:
+                type:
+                  type: string
+                  const: follow_up
+                kind:
+                  type: string
+                  enum:
+                    - control
+                    - session
+                    - reassessment
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 300
+                reviewOn:
+                  type: string
+                  format: date
+                responsibleUserId:
+                  type: string
+                  minLength: 1
+              required:
+                - type
+                - kind
+                - reason
+                - reviewOn
+                - responsibleUserId
+            - type: object
+              properties:
+                type:
+                  type: string
+                  const: on_demand
+                note:
+                  type: string
+                  maxLength: 300
+              required:
+                - type
+        completedStepIds:
+          default: []
+          type: array
+          items:
+            type: string
+        resolvedFollowUpIds:
+          default: []
+          type: array
+          items:
+            type: string
+      required:
+        - version
+        - outcome
+    AmendEncounter:
+      type: object
+      properties:
+        baseNumber:
+          type: integer
+          minimum: 0
+        content:
+          type: object
+          properties:
+            reason:
+              type: string
+              maxLength: 10000
+            objective:
+              type: string
+              maxLength: 10000
+            evaluation:
+              type: string
+              maxLength: 10000
+            procedures:
+              maxItems: 50
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    minLength: 1
+                  serviceId:
+                    type: string
+                  name:
+                    type: string
+                    maxLength: 500
+                  zoneOptions:
+                    type: array
+                    items:
+                      type: string
+                      maxLength: 200
+                  zones:
+                    type: array
+                    items:
+                      type: string
+                      maxLength: 200
+                  products:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          minLength: 1
+                        name:
+                          type: string
+                          maxLength: 500
+                        amount:
+                          type: string
+                          maxLength: 50
+                        unit:
+                          type: string
+                          maxLength: 100
+                        lot:
+                          type: string
+                          maxLength: 200
+                        previousAmount:
+                          type: string
+                          maxLength: 200
+                      required:
+                        - id
+                        - name
+                        - amount
+                        - unit
+                        - lot
+                  copiedFrom:
+                    type: string
+                  reviewed:
+                    type: boolean
+                required:
+                  - id
+                  - name
+                  - zoneOptions
+                  - zones
+                  - products
+                  - reviewed
+            indications:
+              type: string
+              maxLength: 10000
+          required:
+            - reason
+            - objective
+            - evaluation
+            - procedures
+            - indications
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 300
+      required:
+        - baseNumber
+        - content
+        - reason
+    TemplateInput:
+      type: object
+      properties:
+        serviceId:
+          type: string
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        zones:
+          maxItems: 40
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 60
+        products:
+          maxItems: 40
           type: array
           items:
             type: object
-            required: [path, message]
-            properties: { path: { type: string }, message: { type: string } }
-        alternatives: { type: array, items: { $ref: '#/components/schemas/Interval' } }
-        warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
-        candidates: { type: array, items: { $ref: '#/components/schemas/PatientSummary' } }
-        current:
-          description: Recurso vigente ante version_mismatch.
-          oneOf: [{ $ref: '#/components/schemas/Appointment' }, { $ref: '#/components/schemas/Patient' }]
+            properties:
+              name:
+                type: string
+                minLength: 1
+                maxLength: 120
+              unit:
+                type: string
+                minLength: 1
+                maxLength: 20
+            required:
+              - name
+              - unit
+        indications:
+          type: string
+          maxLength: 2000
+      required:
+        - name
+        - zones
+        - products
+    TemplateUpdate:
+      type: object
+      properties:
+        serviceId:
+          type: string
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        zones:
+          maxItems: 40
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 60
+        products:
+          maxItems: 40
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+                minLength: 1
+                maxLength: 120
+              unit:
+                type: string
+                minLength: 1
+                maxLength: 20
+            required:
+              - name
+              - unit
+        indications:
+          type: string
+          maxLength: 2000
+        version:
+          type: integer
+      required:
+        - name
+        - zones
+        - products
+        - version
+    AlertInput:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+        - text
+    FollowUpAction:
+      oneOf:
+        - type: object
+          properties:
+            action:
+              type: string
+              const: reschedule
+            version:
+              type: integer
+            reviewOn:
+              type: string
+              format: date
+          required:
+            - action
+            - version
+            - reviewOn
+        - type: object
+          properties:
+            action:
+              type: string
+              const: resolve
+            version:
+              type: integer
+          required:
+            - action
+            - version
+        - type: object
+          properties:
+            action:
+              type: string
+              const: link
+            version:
+              type: integer
+            appointmentId:
+              type: string
+              minLength: 1
+          required:
+            - action
+            - version
+            - appointmentId
+    DecisionInput:
+      type: object
+      properties:
+        use:
+          type: string
+          enum:
+            - clinical_documentation
+            - show_to_patients
+            - social_media
+            - teaching
+        decision:
+          type: string
+          enum:
+            - granted
+            - rejected
+            - revoked
+        scope:
+          oneOf:
+            - type: object
+              properties:
+                kind:
+                  type: string
+                  const: all
+              required:
+                - kind
+            - type: object
+              properties:
+                kind:
+                  type: string
+                  const: encounter
+                encounterId:
+                  type: string
+                  minLength: 1
+              required:
+                - kind
+                - encounterId
+            - type: object
+              properties:
+                kind:
+                  type: string
+                  const: photos
+                photoIds:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                    minLength: 1
+              required:
+                - kind
+                - photoIds
+        evidence:
+          type: string
+          minLength: 1
+          maxLength: 300
+        expiresOn:
+          type: string
+          format: date
+      required:
+        - use
+        - decision
+        - scope
+        - evidence
+    CaptureInput:
+      type: object
+      properties:
+        patientId:
+          type: string
+          minLength: 1
+        encounterId:
+          type: string
+          minLength: 1
+        zone:
+          type: string
+          enum:
+            - full_face
+            - upper_third
+            - eyes
+            - cheeks
+            - lips
+            - jawline
+            - neck
+            - body
+        view:
+          type: string
+          enum:
+            - front
+            - oblique_left
+            - oblique_right
+            - profile_left
+            - profile_right
+        file:
+          type: string
+          format: binary
+          description: "Imagen original. La demo envía JSON con «variant» en su lugar: nunca recibe fotos."
+      required:
+        - patientId
+        - encounterId
+        - zone
+        - view
+        - file
+    VoidInput:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+        - reason
+    CopyInput:
+      type: object
+      properties:
+        use:
+          type: string
+          enum:
+            - show_to_patients
+            - social_media
+            - teaching
+      required:
+        - use
+    Problem:
+      type: object
+      required:
+        - code
+        - message
+      description: La app decide por code, no por message.
+      properties:
+        code:
+          type: string
+          enum:
+            - validation
+            - unauthenticated
+            - permission_denied
+            - not_found
+            - slot_taken
+            - availability_warning
+            - version_mismatch
+            - possible_duplicate
+            - provider_unavailable
+            - server_error
+        message:
+          type: string
+          description: Texto para mostrar, en español.
+        details:
+          description: Depende de code. Ver cada respuesta.
+    FieldErrors:
+      type: object
+      properties:
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+    DuplicatePatientDetails:
+      type: object
+      required:
+        - candidates
+      properties:
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/DuplicateCandidate"

@@ -22,21 +22,11 @@ CREATE TABLE informed_consents (
   CHECK (status <> 'signed' OR document_key IS NOT NULL)
 );
 
-CREATE TABLE patient_alerts (
-  id              uuid NOT NULL DEFAULT gen_random_uuid(),
-  organization_id uuid NOT NULL,
-  patient_id      uuid NOT NULL,
-  kind            text NOT NULL CHECK (kind IN ('allergy', 'contraindication', 'none_known')),
-  detail          text,
-  severity        text CHECK (severity IN ('low', 'moderate', 'high')),
-  recorded_by     uuid NOT NULL REFERENCES app.users,
-  recorded_at     timestamptz NOT NULL DEFAULT now(),
-  resolved_at     timestamptz,
-  PRIMARY KEY (organization_id, id),
-  FOREIGN KEY (organization_id, patient_id) REFERENCES app.patients,
-  -- «Preguntado y negativo» no es lo mismo que «sin preguntar».
-  CHECK (kind = 'none_known' OR detail IS NOT NULL)
-);
+-- Hoy las alertas son texto libre. Esto distingue «no tiene» de «no se preguntó».
+ALTER TABLE clinical_alerts
+  ADD COLUMN kind text NOT NULL DEFAULT 'other'
+    CHECK (kind IN ('allergy', 'contraindication', 'none_known', 'other')),
+  ADD COLUMN severity text CHECK (severity IN ('low', 'moderate', 'high'));
 
 CREATE TABLE product_applications (
   id              uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -75,8 +65,7 @@ CREATE TABLE complications (
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['informed_consents', 'patient_alerts', 'product_applications',
-                           'complications'] LOOP
+  FOREACH t IN ARRAY ARRAY['informed_consents', 'product_applications', 'complications'] LOOP
     EXECUTE format('ALTER TABLE clinical.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format($p$CREATE POLICY treating_doctor ON clinical.%I TO app_api
       USING (organization_id = (SELECT app.active_org_id()) AND clinical.can_access_patient(patient_id))
@@ -84,6 +73,5 @@ BEGIN
     EXECUTE format('GRANT SELECT, INSERT ON clinical.%I TO app_api', t);
   END LOOP;
 END $$;
-GRANT UPDATE (resolved_at) ON patient_alerts TO app_api;
 GRANT UPDATE (management, resolved_at) ON complications TO app_api;
 RESET ROLE;

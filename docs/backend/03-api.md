@@ -1,68 +1,70 @@
-# 03 · API de agenda y pacientes
+# 03 · API
 
-El contrato está en [openapi.yaml](openapi.yaml) (OpenAPI 3.1). Puede servir de base para los datos simulados de la
-demo, así el cambio a la API real no rehace pantallas.
+El contrato está en [openapi.yaml](openapi.yaml) (OpenAPI 3.1) y describe **las 52 operaciones que ya usa la aplicación**.
+Con `VITE_API_MODE=http`, la app deja la API simulada y llama a la real sin cambiar pantallas.
+
+**Comprobado el 2 de enero de 2027.** Se compararon con el contrato 428 pedidos y respuestas de las pruebas de la demo,
+que recorren las 52 operaciones, y no hubo diferencias. Los esquemas salen de los tipos y validaciones del frontend. Si
+esos cambian, hay que actualizar el contrato.
 
 ## Operaciones
 
-Salvo `/me`, todas empiezan con `/api/v1/organizations/{organizationId}`.
+Salvo las dos primeras, todas empiezan con `/api/v1/organizations/{orgId}`.
 
-| Operación | Uso |
-|---|---|
-| `GET /me` | Organizaciones, roles y permisos de la sesión |
-| `GET /availability` | Huecos libres y advertencias |
-| `GET /appointments` | Agenda por período y lista de «Completar turnos» |
-| `POST /appointments` | Reserva rápida, completa o bloqueo |
-| `GET` `PATCH /appointments/{id}` | Ver, mover, cambiar duración, anotar o registrar la seña |
-| `POST /appointments/{id}/complete` | Vincular o crear paciente y validar servicio |
-| `POST /appointments/{id}/unlink` | Deshacer esa vinculación |
-| `PUT /appointments/{id}/confirmation` | Registrar la respuesta de la paciente |
-| `PUT /appointments/{id}/attendance` | Llegada, consulta, ausencia o cancelación |
-| `GET` `POST /patients` | Buscar y alta mínima |
-| `GET` `PATCH /patients/{id}` | Ficha administrativa |
-| `GET /patients/{id}/appointments` | Turnos de una paciente |
-| `GET /professionals`, `GET /services` | Opciones de los formularios |
+| Grupo | Operaciones | Entrega |
+|---|---|---|
+| Sesión | `GET /session`, `GET /platform/organizations` | A |
+| Agenda | Turnos, disponibilidad y otros calendarios | A |
+| Completar turnos | `reconciliation`, `complete`, `unlink`, clasificar eventos | A |
+| Pacientes y catálogo | Buscar, alta, ficha, servicios y abreviaturas | A |
+| Pendientes | `follow-ups` | B |
+| Historia y consulta | Historia, plan, borrador, cierre, correcciones y plantillas | B |
+| Fotografías | Galería, captura, decisiones y copias | B |
 
-Equipo, configuración y conexiones se especificarán al implementarlos.
+Equipo, marca, horarios y conexiones se especificarán al implementarlos: la app todavía no tiene esas pantallas.
 
 ## Reglas comunes
 
 **Organización en la ruta.** Evita que una pestaña abierta en otra institución escriba en la equivocada y separa la
 caché.
 
-**Fechas** con desplazamiento horario. La app las muestra en la zona de la organización, no en la del dispositivo.
+**Fechas.** Los instantes viajan en UTC. Las fechas sin hora son de la zona de la organización, nunca del dispositivo.
 
-**Cambios simultáneos.** Cada lectura trae `version`. Guardar exige enviarla en `If-Match`. Si alguien cambió el
-turno antes, la API responde 412 con la versión vigente y la app conserva lo escrito.
+**Cambios simultáneos.** Cada registro trae `version` y guardar exige enviarla. Si alguien lo cambió antes, la API
+responde 412 con la versión vigente y la app conserva lo escrito. Repetir un cambio que ya se aplicó no es un error.
 
-**Reintentos.** Crear y completar exigen `Idempotency-Key`. Repetir la misma clave devuelve el mismo resultado;
-usarla con otros datos da error. Se conserva 24 horas.
+**Reintentos.** Las altas exigen `Idempotency-Key`. Repetir la clave devuelve el mismo resultado; usarla con otros datos
+da error. Se conserva 24 horas. Empezar y cerrar una consulta no la necesitan: repetirlas devuelve lo ya guardado.
 
-**Errores** en formato RFC 9457. La app decide por `code`, nunca por el texto.
+**Errores** con `code`, `message` y `details`. La app decide por `code`, nunca por el texto.
 
 | Situación | Código | Qué hace la app |
 |---|---|---|
-| Horario ocupado | 409 `slot_taken` | Mantiene los datos y ofrece `alternatives`. No se puede forzar |
-| Compromiso que solo advierte, o fuente sin consultar | 409 `availability_warning` | Pregunta y repite con `acknowledgedWarnings` |
-| Ficha parecida | 409 `possible_duplicate` | Muestra `candidates`; puede usar una o crear igual |
-| Otra persona lo modificó | 412 `version_mismatch` | Muestra ambas versiones |
-| Rol insuficiente | 403 `permission_denied` | Explica que falta permiso |
-| Inexistente o de otra institución | 404 `not_found` | No distingue entre ambos casos |
+| Horario ocupado | 409 `slot_taken` | Mantiene los datos y ofrece alternativas. No se puede forzar |
+| Compromiso, fuera de horario, horario pasado u otro turno ese día | 409 `availability_warning` | Pregunta y repite con `acceptWarnings` |
+| Ficha parecida, u otro turno ese día al completar | 409 `possible_duplicate` | Muestra las coincidencias y deja elegir |
+| Otra persona lo modificó | 412 `version_mismatch` | Muestra la versión vigente |
+| Dato inválido o regla no cumplida | 422 `validation` | Señala el campo |
+| Rol insuficiente, sin relación asistencial o uso de foto no autorizado | 403 `permission_denied` | Explica qué falta |
+| Recurso inexistente o de otra institución | 404 `not_found` | No distingue entre ambos casos |
 
-## Recorridos
+**Organización ajena.** Responde 403, igual que una inexistente.
 
-**Mensaje a reserva.** `GET /availability` → elegir hueco → `POST /appointments` con texto libre. La base vuelve a
-comprobar el horario al guardar.
+## Lo que la demo simula y la API real hace distinto
 
-**Completar turnos.** `GET /appointments?completeness=basic,identified&include=suggestions` → elegir en la fila →
-`POST …/complete`. Cada fila se guarda sola, para que un error no arrastre a las demás. Las
-sugerencias salen del texto, el teléfono y el diccionario, nunca de antecedentes.
-
-**Sin conexión.** El piloto no reserva sin conexión. La app guarda el borrador y permite reintentar con la misma clave.
+| Tema | Demo | API real |
+|---|---|---|
+| Acceso | Se elige una cuenta, con `POST /session` | Proveedor de identidad; `/demo/*` no existe |
+| Fotos | Envía un número de ilustración en JSON | Recibe el archivo como `multipart/form-data` |
+| Google | Se sincroniza sola a los pocos segundos | Trabajo de fondo, con error y conflicto posibles |
+| Sin Google conectado | Todo turno pasa por «pendiente» y «al día» | Por definir: el contrato no tiene un estado «sin conexión» |
 
 ## Datos que no salen
 
-- Búsquedas y listas muestran el teléfono enmascarado. Solo la ficha lo trae completo.
 - Las respuestas administrativas no indican si existe historia clínica.
+- El motivo de un pendiente llega solo a quien puede leer esa historia.
+- Las fotos viajan con la sesión. No tienen una dirección pública ni quedan en caché.
 - Los registros técnicos omiten nombres, teléfonos, textos de turnos y términos de búsqueda. Como la búsqueda viaja
   en la dirección, hay que excluirla también de los registros del alojamiento.
+- **Teléfonos.** La app recibe el número completo en búsquedas y turnos. La guía pide mostrarlo en parte, pero eso lo
+  resuelve la pantalla: recepción igual puede verlo en la ficha.

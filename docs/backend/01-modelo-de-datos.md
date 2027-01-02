@@ -45,8 +45,9 @@ Archivos, caché, exportaciones y tareas también llevan la organización en su 
 
 ## Turnos
 
-**Bloqueos y turnos comparten tabla** para que la base impida encimarlos. La restricción compara profesional e
-intervalo; los contiguos sí entran.
+**Bloqueos y turnos pueden compartir tabla** para que la base impida encimarlos. La restricción compara profesional e
+intervalo; los contiguos sí entran. La app todavía no crea bloqueos propios: clasifica como bloqueo un evento de Google,
+y en ese caso la API comprueba el horario.
 
 **Los estados son independientes:** completitud, confirmación, atención, sincronización y seña. La completitud
 se calcula; completar o señar un turno nunca lo confirma.
@@ -55,7 +56,7 @@ se calcula; completar o señar un turno nunca lo confirma.
 |---|---|
 | Reserva con texto libre, sin ficha ficticia | `patient_id` y `service_id` opcionales; `original_text` no se puede pisar |
 | Completar es un acto humano | «Completo» exige paciente, servicio y `completed_at` |
-| Mover puede exigir reconfirmar | La confirmación guarda qué versión del horario se confirmó |
+| Mover exige reconfirmar | Si cambia el inicio, «confirmada» vuelve a «pendiente» |
 | Una confirmación no pasa a otra paciente | Cambiar la paciente vinculada la borra |
 | Nadie pisa cambios ajenos | `version` sube en cada cambio y se exige al guardar |
 | Reintentar no duplica | Clave única por intento en `idempotency_keys` |
@@ -89,6 +90,7 @@ valida al completar el turno.
 - Un evento se identifica por calendario, identificador y ocurrencia. Recibirlo diez veces actualiza un solo vínculo.
 - El **título original se conserva en la app** aunque Google muestre la versión reducida.
 - `last_common` guarda la última copia acordada. Permite combinar cambios distintos y detectar los incompatibles.
+- Un evento suelto del consultorio se clasifica como bloqueo o pasa a ser un turno, y se puede deshacer.
 - De los calendarios personales, el equipo ve solo el intervalo. El título queda en otra tabla que lee su dueño.
 - Los tokens van a un gestor de secretos; la base guarda una referencia.
 - **Sin iCloud por ahora.** La investigación de integraciones no encontró una forma oficial de leer solo el
@@ -105,12 +107,14 @@ Los eventos llevan identificadores, no datos personales.
 ## Historia y fotos (entrega B)
 
 - **Esquema `clinical` separado**, con permisos propios.
-- **Borrador y cierre.** Al cerrar, la atención se congela. Cada corrección crea una versión nueva con motivo.
+- **Borrador y cierre.** Hay una sola consulta abierta por médica y paciente, y se puede descartar. Al cerrar, la atención se congela. Cada corrección crea una versión nueva con motivo.
 - **Planes por revisiones.** Cada paso se marca como conversado, acordado o realizado.
-- **Seguimiento dividido.** Recepción ve «Coordinar control»; el motivo clínico queda en otra tabla.
+- **Seguimiento dividido.** Recepción ve el tipo y la fecha; el motivo clínico queda en otra tabla.
 - **Fotos.** El original no se modifica y se guarda su huella digital. Una foto no puede adjuntarse a la visita de
-  otra paciente.
-- **Permisos de uso por finalidad.** Vale la última decisión registrada. Sin registro no hay autorización.
+  otra paciente. Si se guardó por error, se anula con motivo y deja de entregarse.
+- **Permisos de uso por finalidad.** Cada decisión cubre todas las fotos, una visita o fotos elegidas. Vale la última que
+  alcanza a la foto. Sin registro no hay autorización, y la base no deja registrar una copia sin ella.
+- **Alertas** en texto libre. Retirar una conserva quién y cuándo.
 
 ## Propuesto, sin validar con la médica titular
 
@@ -119,12 +123,12 @@ Está en [04-propuesto-sin-validar.sql](sql/04-propuesto-sin-validar.sql), apart
 | Agregado | Propuesta | Qué preguntarle |
 |---|---|---|
 | Consentimiento informado | Por procedimiento, con versión del texto y documento. Separado del uso de fotos | ¿Qué procedimientos lo requieren? ¿Cómo lo firma hoy? |
-| Alergias y contraindicaciones | Campo propio; distingue «no tiene» de «no se preguntó» | ¿Cuáles deben verse siempre? |
-| Lote en inyectables | Obligatorio; permite buscar a quiénes se aplicó un lote | ¿Lo anota hoy? ¿Qué hace si no lo tiene a mano? |
+| Alergias y contraindicaciones | Sumar tipo y gravedad a las alertas; distinguir «no tiene» de «no se preguntó» | ¿Cuáles deben verse siempre? |
+| Lote en inyectables | Obligatorio; hoy es opcional. Permite buscar a quiénes se aplicó un lote | ¿Lo anota hoy? ¿Qué hace si no lo tiene a mano? |
 | Complicaciones | Vinculadas a la atención que las originó | ¿Cuáles registra y cómo las sigue? |
 
 ## Cómo probarlo
 
-`sql/probar.sh` crea una base temporal, aplica los archivos, ejecuta 58 comprobaciones y la borra. Requiere un
+`sql/probar.sh` crea una base temporal, aplica los archivos, ejecuta 68 comprobaciones y la borra. Requiere un
 PostgreSQL 16 **local de prueba** con `psql` y un superusuario. Se ejecutó completo en PostgreSQL 16; falta repetirlo
 en el proveedor elegido y probar pedidos simultáneos y volumen.

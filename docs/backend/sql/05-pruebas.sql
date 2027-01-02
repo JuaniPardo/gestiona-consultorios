@@ -136,10 +136,10 @@ UPDATE appointments SET deposit_amount_cents = 10000 WHERE id = t.id('a1');
 SELECT t.fails('un bloqueo no lleva seña', '23514', $$
   INSERT INTO app.appointments (organization_id, kind, professional_id, starts_at, ends_at, deposit, deposit_recorded_at)
   VALUES (t.id('corvera'), 'block', t.id('p_titular'), '2027-01-07 09:00-04', '2027-01-07 10:00-04', 'received', now())$$, 'block_has_no_patient');
-UPDATE appointments SET confirmation = 'confirmed', confirmed_schedule_version = schedule_version WHERE id = t.id('a1');
+UPDATE appointments SET confirmation = 'confirmed' WHERE id = t.id('a1');
 UPDATE appointments SET starts_at = '2027-01-05 09:00-04', ends_at = '2027-01-05 10:00-04' WHERE id = t.id('a1');
 SELECT t.ok('mover exige reconfirmar y conserva paciente',
-  confirmed_schedule_version <> schedule_version AND patient_id = t.id('maria_f') AND version = 7)
+  confirmation = 'pending' AND schedule_version = 2 AND patient_id = t.id('maria_f') AND version = 7)
   FROM appointments WHERE id = t.id('a1');
 SELECT t.touches_nothing('una versión vieja no pisa cambios', $$
   UPDATE app.appointments SET admin_note = 'x' WHERE id = t.id('a1') AND version = 1$$);
@@ -157,6 +157,8 @@ SELECT t.as_user('recepcion', 'corvera');
 SELECT t.ok('recepción ve la agenda', (SELECT count(*) FROM appointments) = 3);
 SELECT t.fails('recepción no reparte roles', '42501', $$
   INSERT INTO app.membership_roles VALUES (t.id('corvera'), t.id('m_medica2'), 'OWNER')$$);
+INSERT INTO service_aliases VALUES (t.id('corvera'), 'btx', t.id('toxina'));
+SELECT t.ok('recepción edita abreviaturas', (SELECT count(*) FROM service_aliases) = 1);
 SELECT t.touches_nothing('recepción no cambia el catálogo', $$UPDATE app.services SET name = 'x'$$);
 SELECT t.ok('recepción no lee la auditoría', (SELECT count(*) FROM audit_events) = 0);
 
@@ -210,6 +212,10 @@ SELECT t.as_user('recepcion', 'corvera');
 SELECT t.ok('recepción ve el intervalo sin el título',
   (SELECT count(*) FROM external_busy) = 1 AND (SELECT count(*) FROM external_busy_private) = 0);
 
+UPDATE external_busy SET classified_as_block = true;
+SELECT t.ok('recepción clasifica un evento', (SELECT classified_as_block FROM external_busy));
+SELECT t.fails('pero no le cambia el horario', '42501', $$UPDATE app.external_busy SET ends_at = now()$$);
+
 -- ── Historia y fotos ──
 SET search_path = clinical, app;
 SELECT t.as_user('titular', 'corvera');
@@ -219,6 +225,8 @@ INSERT INTO encounter_versions (organization_id, encounter_id, patient_id, versi
 VALUES (t.id('corvera'), t.id('e1'), t.id('maria_f'), 1, '{"motivo":"x"}', t.id('titular'));
 UPDATE encounter_versions SET content = '{"motivo":"y"}', locked_at = now();
 SELECT t.fails('una atención cerrada no se edita', '23514', $$UPDATE clinical.encounter_versions SET content = '{}'$$, 'immutable');
+UPDATE encounters SET outcome = 'on_demand', closed_at = now();
+SELECT t.fails('ni se borra', '23514', $$DELETE FROM clinical.encounters$$, 'immutable');
 SELECT t.fails('una enmienda exige motivo', '23514', $$
   INSERT INTO clinical.encounter_versions (organization_id, encounter_id, patient_id, version, content, author_id, locked_at)
   VALUES (t.id('corvera'), t.id('e1'), t.id('maria_f'), 2, '{}', t.id('titular'), now())$$);
@@ -230,20 +238,44 @@ VALUES (t.id('corvera'), t.id('maria_g'), t.id('p_titular'), 'direct_care', 'Con
 SELECT t.fails('una foto no se adjunta a la visita de otra paciente', '23503', $$
   INSERT INTO clinical.photos (organization_id, patient_id, encounter_id, zone, view, taken_at, object_key, sha256, uploaded_by)
   VALUES (t.id('corvera'), t.id('maria_g'), t.id('e1'), 'f', 'f', now(), t.id('corvera') || '/' || t.id('maria_g') || '/z', 'x', t.id('titular'))$$);
-INSERT INTO image_use_decisions (organization_id, patient_id, use, decision, evidence, recorded_by) VALUES
-  (t.id('corvera'), t.id('maria_f'), 'teaching', 'granted', 'doc', t.id('titular')),
-  (t.id('corvera'), t.id('maria_f'), 'social_media', 'rejected', 'doc', t.id('titular'));
+INSERT INTO image_use_decisions (id, organization_id, patient_id, use, decision, scope, evidence, recorded_by) VALUES
+  (t.id('d1'), t.id('corvera'), t.id('maria_f'), 'teaching', 'granted', 'photos', 'doc', t.id('titular')),
+  (t.id('d2'), t.id('corvera'), t.id('maria_f'), 'social_media', 'rejected', 'all', 'doc', t.id('titular'));
+SELECT t.ok('un permiso por fotos no alcanza a las no elegidas', NOT photo_use_allowed(t.id('f1'), 'teaching'));
+INSERT INTO image_use_decision_photos VALUES (t.id('corvera'), t.id('d1'), t.id('maria_f'), t.id('f1'));
 SELECT t.ok('permiso docente sí, redes no, sin registrar tampoco',
   photo_use_allowed(t.id('f1'), 'teaching') AND NOT photo_use_allowed(t.id('f1'), 'social_media')
   AND NOT photo_use_allowed(t.id('f1'), 'show_to_patients'));
-INSERT INTO image_use_decisions (organization_id, patient_id, use, decision, evidence, recorded_by)
-VALUES (t.id('corvera'), t.id('maria_f'), 'teaching', 'revoked', 'doc', t.id('titular'));
+INSERT INTO photo_copies (organization_id, patient_id, photo_id, use, decision_id, created_by)
+VALUES (t.id('corvera'), t.id('maria_f'), t.id('f1'), 'teaching', t.id('d1'), t.id('titular'));
+SELECT t.fails('no hay copia para redes', '42501', $$
+  INSERT INTO clinical.photo_copies (organization_id, patient_id, photo_id, use, decision_id, created_by)
+  VALUES (t.id('corvera'), t.id('maria_f'), t.id('f1'), 'social_media', t.id('d2'), t.id('titular'))$$);
+INSERT INTO image_use_decisions (organization_id, patient_id, use, decision, scope, evidence, recorded_by)
+VALUES (t.id('corvera'), t.id('maria_f'), 'teaching', 'revoked', 'all', 'doc', t.id('titular'));
 SELECT t.ok('la revocación corta el uso', NOT photo_use_allowed(t.id('f1'), 'teaching'));
 SELECT t.fails('[propuesto] inyectable sin lote', '23514', $$
   INSERT INTO clinical.product_applications (organization_id, patient_id, encounter_id, product_name, is_injectable, zone, amount, unit)
   VALUES (t.id('corvera'), t.id('maria_f'), t.id('e1'), 'Toxina', true, 'frente', 10, 'U')$$, 'injectable_needs_lot');
 
+INSERT INTO image_use_decisions (organization_id, patient_id, use, decision, scope, evidence, recorded_by)
+VALUES (t.id('corvera'), t.id('maria_f'), 'teaching', 'granted', 'all', 'doc', t.id('titular'));
+UPDATE photos SET voided_at = now(), voided_by = t.id('titular'), void_reason = 'Otra persona';
+SELECT t.ok('una foto anulada no sale, aunque haya permiso', NOT photo_use_allowed(t.id('f1'), 'teaching'));
+INSERT INTO app.follow_ups (id, organization_id, patient_id, encounter_id, responsible_membership_id, kind, review_on)
+VALUES (t.id('s1'), t.id('corvera'), t.id('maria_f'), t.id('e1'), t.id('m_recepcion'), 'control', '2027-02-01');
+INSERT INTO follow_up_reasons VALUES (t.id('corvera'), t.id('s1'), t.id('maria_f'), 'Motivo clínico');
+-- Consulta abierta sin turno: se descarta, y mientras existe da acceso a su autora.
+INSERT INTO encounters (id, organization_id, patient_id, professional_id, occurred_at)
+VALUES (t.id('e2'), t.id('corvera'), t.id('maria_g'), t.id('p_titular'), now());
+UPDATE access_grants SET revoked_at = now() WHERE patient_id = t.id('maria_g');
+SELECT t.ok('una visita propia mantiene el acceso', can_access_patient(t.id('maria_g')));
+DELETE FROM encounters WHERE id = t.id('e2');
+SELECT t.ok('un borrador se descarta, y sin nada más el acceso termina', NOT can_access_patient(t.id('maria_g')));
+
 SELECT t.as_user('recepcion', 'corvera');
+SELECT t.ok('recepción ve el pendiente sin el motivo',
+  (SELECT count(*) FROM app.follow_ups) = 1 AND (SELECT count(*) FROM follow_up_reasons) = 0);
 SELECT t.ok('recepción no lee historia ni fotos', (SELECT count(*) FROM encounters) + (SELECT count(*) FROM photos) = 0);
 SELECT t.as_user('titular_sin_rol_medico', 'corvera');
 SELECT t.ok('ser titular no da acceso clínico', (SELECT count(*) FROM encounters) = 0);

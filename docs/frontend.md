@@ -20,9 +20,8 @@ Pantalla → hook de `service.ts` → `request()` → transporte → handler.
 Con `VITE_API_MODE=http` el transporte usa `fetch`. En la demo ejecuta los handlers de MSW **dentro de la página, sin su
 service worker**, porque la app instalable ya necesita el suyo y solo puede haber uno.
 
-Los nombres y errores siguen la propuesta de API del backend. Si cambia, se ajusta en `service.ts` y en los handlers.
-Diferencias conocidas: la demo usa `PATCH` para confirmación y atención, envía `version` en el cuerpo en vez de
-`If-Match`, y tiene una sesión propia (`/session`).
+El contrato es `docs/backend/openapi.yaml`. Si cambia un tipo, un esquema o una ruta, actualizarlo ahí también. Lo que la
+demo simula distinto está en `docs/backend/03-api.md`.
 
 ## Reglas que conviene no romper
 
@@ -114,8 +113,8 @@ WebKit, el motor de Safari; eso no reemplaza la prueba en los equipos reales.
   cambios. Solo un turno completo enriquece el evento.
 - **Título en Google, supuesto por confirmar.** La app conserva el texto original y Google muestra «María F. ·
   Pendiente». Se cambia en `GOOGLE_PROFILE`, en `reconciliation/domain/googleProjection.ts`.
-- **Diferencias con la API propuesta.** La demo lee `GET /reconciliation`, crea la ficha y completa el turno en dos
-  pasos, y guarda los bloqueos como eventos en vez de turnos de tipo bloqueo.
+- **Bloqueos.** Siguen siendo eventos del calendario, clasificados como bloqueo. Crear una ficha y completar el turno son dos
+  pasos.
 - **Seña.** `deposit` dice si la reserva está señada (`received`) o no (`pending`). Es independiente de la confirmación,
   sigue al turno aunque se mueva o se corrija la paciente, y no viaja a Google. El monto
   (`depositAmountCents`, en centavos) es opcional y solo existe si está señado. No guarda medio de pago.

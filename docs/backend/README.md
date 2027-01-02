@@ -21,7 +21,7 @@ Es diseño: no hay servicios creados ni código de producción. Precios consulta
 |---|---|
 | [01 · Modelo de datos](01-modelo-de-datos.md) | Entidades, aislamiento y reglas que aplica la base |
 | [02 · Roles y permisos](02-roles-y-permisos.md) | Matriz por acción y dónde se controla |
-| [03 · API](03-api.md) | Reglas comunes; el contrato completo está en [openapi.yaml](openapi.yaml) |
+| [03 · API](03-api.md) | Reglas comunes; el contrato está en [openapi.yaml](openapi.yaml) y coincide con lo que usa la demo |
 | [04 · Backend y alojamiento](04-backend-y-alojamiento.md) | Opciones, costos, respaldo y recomendación |
 | [sql/](sql/) | Esquema de referencia y pruebas ejecutables |
 
@@ -43,7 +43,7 @@ usarlo con turnos reales.
 |---|---|---|
 | Proveedor y presupuesto | Juan | Supabase + Fly.io |
 | Cuánta información se acepta perder ante una falla | Juan | Hasta 1 hora, con copia propia cada hora |
-| Acceso clínico entre profesionales | Médica titular | Cada una ve a quienes atiende; compartir exige un motivo y queda registrado |
+| Acceso clínico entre profesionales | Médica titular | Cada una ve a quienes atiende; habilitarse sin turno o compartir exige un motivo |
 | Perfil «Ampliado» de Google | Juan | No incluirlo: muestra tratamiento y teléfono. Se puede agregar después |
 | Seña: medio de pago, devolución y plazo para señar | Juan | Por ahora se registra si se señó y el monto |
 | Agregados clínicos (`04`) | Médica titular | Revisarlos con ella antes de la entrega B |

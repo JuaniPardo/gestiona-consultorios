@@ -72,9 +72,15 @@ CREATE TABLE external_busy (
   occurrence_key  text NOT NULL DEFAULT '',
   starts_at       timestamptz NOT NULL,
   ends_at         timestamptz NOT NULL CHECK (ends_at >= starts_at),
+  title           text,              -- solo de calendarios compartidos; NULL = «Compromiso»
+  -- «Completar turnos»: un evento suelto del consultorio es un bloqueo o pasa a ser un turno.
+  classified_as_block boolean NOT NULL DEFAULT false,
+  converted_appointment_id uuid,
   PRIMARY KEY (organization_id, id),
   UNIQUE (organization_id, calendar_id, external_event_id, occurrence_key),
-  FOREIGN KEY (organization_id, calendar_id) REFERENCES external_calendars
+  FOREIGN KEY (organization_id, calendar_id) REFERENCES external_calendars,
+  FOREIGN KEY (organization_id, converted_appointment_id) REFERENCES appointments,
+  CHECK (NOT (classified_as_block AND converted_appointment_id IS NOT NULL))
 );
 CREATE INDEX external_busy_range_idx ON external_busy
   USING gist (organization_id, tstzrange(starts_at, ends_at, '[)'));
@@ -113,6 +119,9 @@ BEGIN
     EXECUTE format('GRANT SELECT, INSERT, UPDATE ON app.%I TO app_api', t);
   END LOOP;
 END $$;
+CREATE POLICY org_classifies ON external_busy FOR UPDATE TO app_api
+  USING (organization_id = (SELECT active_org_id()));
+GRANT UPDATE (classified_as_block, converted_appointment_id) ON external_busy TO app_api;
 CREATE POLICY title_owner_only ON external_busy_private FOR SELECT TO app_api USING (
   organization_id = (SELECT active_org_id()) AND owner_user_id = (SELECT current_user_id()));
 GRANT SELECT ON external_busy_private TO app_api;
