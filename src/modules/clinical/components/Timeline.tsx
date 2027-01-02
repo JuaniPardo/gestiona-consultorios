@@ -2,6 +2,7 @@ import { Accordion, Button, Text } from '@mantine/core'
 import { useState } from 'react'
 import { useOrganization } from '@/core/auth/SessionProvider'
 import { localTimeOf } from '@/core/time'
+import { EncounterPhotos } from '@/modules/photos/components/EncounterPhotos'
 import { Chip, ChipGroup } from '@/shared/Chip'
 import { describeDifference, formatElapsed, formatHistoryDate, formatHistoryInstant } from '../domain/labels'
 import { diffPlans } from '../domain/plan'
@@ -91,6 +92,7 @@ export function Timeline({ record, openLatest, onAddSummary }: TimelineProps) {
                     ],
                   ]}
                 />
+                <EncounterPhotos patientId={encounter.patientId} encounterId={encounter.id} />
                 <Text size="sm" c="dimmed" mt="md">
                   Cerrada por {encounter.professionalName}, {localTimeOf(encounter.closedAt, tz)}
                   {!encounter.appointmentId && '. Sin turno previo'}

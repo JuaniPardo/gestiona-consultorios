@@ -5,6 +5,9 @@ import { AgendaPage } from '@/modules/agenda/pages/AgendaPage'
 import { AvailabilityPage } from '@/modules/agenda/pages/AvailabilityPage'
 import { PatientRecordPage } from '@/modules/clinical/PatientRecordPage'
 import { PatientsPage } from '@/modules/patients/pages/PatientsPage'
+import { CapturePage } from '@/modules/photos/pages/CapturePage'
+import { PhotoPage } from '@/modules/photos/pages/PhotoPage'
+import { PhotosPage } from '@/modules/photos/pages/PhotosPage'
 import { ReconciliationPage } from '@/modules/reconciliation/pages/ReconciliationPage'
 import { ErrorState, LoadingState } from '@/shared/states'
 import { homePath } from './homePath'
@@ -36,6 +39,9 @@ export function AppRoutes() {
         <Route path="agenda/disponibilidad" element={<AvailabilityPage />} />
         <Route path="pacientes" element={<PatientsPage />} />
         <Route path="pacientes/:patientId" element={<PatientRecordPage />} />
+        <Route path="pacientes/:patientId/fotos" element={<PhotosPage />} />
+        <Route path="pacientes/:patientId/fotos/:photoId" element={<PhotoPage />} />
+        <Route path="captura/:linkId" element={<CapturePage />} />
         <Route path="agenda/semana" element={<Suspense fallback={<LoadingState />}><WeekPage /></Suspense>} />
         <Route path="agenda/completar" element={<ReconciliationPage />} />
         <Route path="mas" element={<MorePage />} />

@@ -17,7 +17,7 @@ export function LoginPage() {
           </Title>
           <Text c="dimmed" mb="lg">
             Es una demostración. Todas las personas y los turnos son ficticios y quedan guardados solo en este
-            dispositivo. No cargues datos reales.
+            dispositivo. No cargues datos ni fotos reales.
           </Text>
           <AccountList />
         </section>

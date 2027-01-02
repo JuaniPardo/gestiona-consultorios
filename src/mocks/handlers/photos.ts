@@ -3,12 +3,14 @@ import { newId } from '@/core/ids'
 import { addMinutes, nowInstant, today } from '@/core/time'
 import { patientName } from '@/modules/patients/types'
 import { decisionFor, stateOf } from '@/modules/photos/domain/consent'
+import { CAPTURE_LOOK, paletteOf } from '@/modules/photos/domain/illustration'
 import { captureSchema, copySchema, decisionSchema } from '@/modules/photos/schemas'
 import type {
   CaptureBlockedDetails,
   CaptureLink,
   CaptureSession,
   ImageDecision,
+  ImageUse,
   Photo,
   PhotoCopy,
   PhotoRecord,
@@ -84,25 +86,43 @@ function blockCapture(reason: CaptureBlockedDetails['reason'], message: string):
   throw new HttpProblem('validation', message, { reason } satisfies CaptureBlockedDetails)
 }
 
-/** El mismo dibujo para la misma paciente, sin relación con su aspecto. */
-const paletteOf = (patientId: string) => [...patientId].reduce((sum, char) => sum + char.charCodeAt(0), 0)
-
 const ORG = '*/api/v1/organizations/:orgId'
 const PATIENT = `${ORG}/patients/:patientId`
 
-const fileHandler = (size: 'original' | 'thumbnail') =>
-  http.get(`${PATIENT}/photos/:photoId/${size}`, async ({ request, params }) => {
-    let image = ''
-    const checked = await respond(async () => {
-      const { organization, patientId } = await authorizeClinical(request, params, 'clinical_photos.read')
-      const photo = await findPhoto(organization.id, patientId, params.photoId)
-      const file = await db.photoFiles.get(photo.id)
-      if (!file) throw new HttpProblem('not_found', 'No encontramos esa foto')
-      image = file[size]
-    })
-    if (!checked.ok) return checked
-    return new HttpResponse(image, { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'private, no-store' } })
+/** Entrega una imagen privada, o el mismo error que cualquier otro recurso. */
+async function respondImage(operation: () => Promise<string>) {
+  let image = ''
+  const checked = await respond(async () => {
+    image = await operation()
   })
+  if (!checked.ok) return checked
+  return new HttpResponse(image, { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'private, no-store' } })
+}
+
+async function imageOf(photo: Photo, size: 'original' | 'thumbnail'): Promise<string> {
+  const file = await db.photoFiles.get(photo.id)
+  if (!file) throw new HttpProblem('not_found', 'No encontramos esa foto')
+  return file[size]
+}
+
+const fileHandler = (size: 'original' | 'thumbnail') =>
+  http.get(`${PATIENT}/photos/:photoId/${size}`, ({ request, params }) =>
+    respondImage(async () => {
+      const { organization, patientId } = await authorizeClinical(request, params, 'clinical_photos.read')
+      return imageOf(await findPhoto(organization.id, patientId, params.photoId), size)
+    }),
+  )
+
+/** Única puerta de salida: devuelve la autorización vigente o bloquea. */
+async function requireUse(orgId: string, tz: string, photo: Photo, use: ImageUse): Promise<ImageDecision> {
+  const decision = decisionFor(await decisionsOf(orgId, photo.patientId), photo, use)
+  const state = stateOf(decision, today(tz))
+  if (!decision || state !== 'granted') {
+    const details: UseBlockedDetails = { reason: 'image_use_not_authorized', state }
+    throw new HttpProblem('permission_denied', 'La paciente no tiene una autorización vigente para este uso', details)
+  }
+  return decision
+}
 
 export const photoHandlers = [
   http.get(`${PATIENT}/photos`, ({ request, params }) =>
@@ -164,18 +184,27 @@ export const photoHandlers = [
       const { use } = await parseBody(request, copySchema)
       const photo = await findPhoto(organization.id, patientId, params.photoId)
       return exclusive(async () => {
-        const decision = decisionFor(await decisionsOf(organization.id, patientId), photo, use)
-        const state = stateOf(decision, today(organization.timezone))
-        if (!decision || state !== 'granted') {
-          const details: UseBlockedDetails = { reason: 'image_use_not_authorized', state }
-          throw new HttpProblem('permission_denied', 'La paciente no tiene una autorización vigente para este uso', details)
-        }
+        const decision = await requireUse(organization.id, organization.timezone, photo, use)
         return createOnce(organization.id, request, db.photoCopies, async (): Promise<PhotoCopy> => ({
           id: newId(), organizationId: organization.id, patientId, photoId: photo.id, use,
           decisionId: decision.id, createdBy: user.id, createdAt: nowInstant(),
         }))
       })
     }, 201),
+  ),
+
+  // Una copia ya pedida tampoco se entrega si el permiso se retiró después.
+  http.get(`${PATIENT}/photo-copies/:copyId/image`, ({ request, params }) =>
+    respondImage(async () => {
+      const { organization, patientId } = await authorizeClinical(request, params, 'clinical_photos.read')
+      const copy = await db.photoCopies.get(String(params.copyId))
+      if (!copy || copy.organizationId !== organization.id || copy.patientId !== patientId) {
+        throw new HttpProblem('not_found', 'No encontramos esa copia')
+      }
+      const photo = await findPhoto(organization.id, patientId, copy.photoId)
+      await requireUse(organization.id, organization.timezone, photo, copy.use)
+      return imageOf(photo, 'original')
+    }),
   ),
 
   // ---- Captura desde el celular
@@ -222,7 +251,7 @@ export const photoHandlers = [
       const input = await parseBody(request, captureSchema)
       return exclusive(async () => {
         const { organization, user, link } = await findLink(request, params)
-        const saved = await createOnce(organization.id, request, db.photos, async (): Promise<Photo> => {
+        return createOnce(organization.id, request, db.photos, async (): Promise<Photo> => {
           if (link.replacedBy) blockCapture('link_replaced', 'Se abrió otra visita después de esta. La foto no se guardó.')
           if (!link.confirmedAt) blockCapture('link_unconfirmed', 'Confirmá la paciente y la visita antes de guardar')
           if (link.expiresAt <= nowInstant()) blockCapture('link_expired', 'La vinculación caducó. Confirmá de nuevo la paciente y la visita.')
@@ -235,11 +264,10 @@ export const photoHandlers = [
           }
           // Primero la imagen: si algo falla, no queda una foto sin archivo en la galería.
           await db.photoFiles.put(
-            fileRow(photo, { ...input, lines: 0.15, lips: 0.8, palette: link.patientId === 'pat_001' ? 0 : paletteOf(link.patientId) }),
+            fileRow(photo, { ...input, ...CAPTURE_LOOK, palette: paletteOf(link.patientId) }),
           )
           return photo
         })
-        return saved
       })
     }, 201),
   ),

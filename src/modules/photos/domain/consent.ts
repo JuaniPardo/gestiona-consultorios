@@ -31,7 +31,7 @@ export const stateOf = (decision: ImageDecision | undefined, today: LocalDate): 
 }
 
 /** Solo `granted` habilita. Todo lo demás, incluido no tener registro, bloquea. */
-export const useStateFor = (decisions: readonly ImageDecision[], photo: Target, use: ImageUse, today: LocalDate): UseState =>
+export const permissionFor = (decisions: readonly ImageDecision[], photo: Target, use: ImageUse, today: LocalDate): UseState =>
   stateOf(decisionFor(decisions, photo, use), today)
 
 /** Última decisión registrada para una finalidad, sin mirar su alcance. */
@@ -52,8 +52,8 @@ export function summarizeUse(
   today: LocalDate,
 ): UseSummary {
   // Una toma futura cualquiera: solo la alcanza lo que vale para todas.
-  const general = useStateFor(decisions, { id: '', encounterId: '' }, use, today)
-  const states = photos.map((photo) => useStateFor(decisions, photo, use, today))
+  const general = permissionFor(decisions, { id: '', encounterId: '' }, use, today)
+  const states = photos.map((photo) => permissionFor(decisions, photo, use, today))
   const granted = states.filter((s) => s === 'granted').length
   const total = photos.length
   if (!total) return { state: general, granted, total }

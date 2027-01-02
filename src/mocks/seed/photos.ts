@@ -1,4 +1,4 @@
-import { renderIllustration, type IllustrationSpec } from '@/modules/photos/domain/illustration'
+import { paletteOf, renderIllustration, type IllustrationSpec } from '@/modules/photos/domain/illustration'
 import type { ImageDecision, Photo } from '@/modules/photos/types'
 import type { PhotoFileRow } from '../db'
 import type { SeedData } from './build'
@@ -40,7 +40,7 @@ export function buildPhotoSeed(data: SeedData & ClinicalSeed) {
         encounterId: visit.id, ...take, takenAt: visit.occurredAt, takenBy,
       }
       photos.push(photo)
-      photoFiles.push(fileRow(photo, { ...take, ...LOOKS[v]!, variant: v * 3 + t, palette: 0 }))
+      photoFiles.push(fileRow(photo, { ...take, ...LOOKS[v]!, variant: v * 3 + t, palette: paletteOf(visit.patientId) }))
     }),
   )
   const first = visits[0]!

@@ -17,6 +17,12 @@ export interface IllustrationSpec {
   palette: number
 }
 
+/** Aspecto de toda toma nueva. */
+export const CAPTURE_LOOK = { lines: 0.15, lips: 0.8 }
+
+/** Los mismos colores para todas las fotos de una paciente. No dicen nada sobre ella. */
+export const paletteOf = (patientId: string): number => [...patientId].reduce((sum, char) => sum + char.charCodeAt(0), 0)
+
 const PALETTES = [
   { skin: '#E3B695', shade: '#CF9C7A', hair: '#4A3328', lip: '#B9645F' },
   { skin: '#C98F68', shade: '#B1774F', hair: '#2B211D', lip: '#96504A' },
@@ -27,8 +33,8 @@ const PALETTES = [
 /** Recorte de cada zona sobre un lienzo de 400 × 500: x, y, ancho. El alto guarda la proporción 4:5. */
 const CROPS: Record<PhotoZone, [number, number, number]> = {
   full_face: [0, 0, 400],
-  upper_third: [90, 75, 220],
-  eyes: [100, 130, 200],
+  upper_third: [122, 88, 156],
+  eyes: [120, 125, 160],
   cheeks: [85, 165, 230],
   lips: [130, 265, 140],
   jawline: [90, 235, 220],

@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router'
 import { useOrganization } from '@/core/auth/SessionProvider'
 import { isApiError } from '@/core/http/client'
 import { newId } from '@/core/ids'
+import { PhotosSummary } from '@/modules/photos/components/PhotosSummary'
 import type { Patient } from '@/modules/patients/types'
 import { Sheet } from '@/shared/Sheet'
 import { ErrorState, LoadingState } from '@/shared/states'
@@ -64,6 +65,7 @@ export function ClinicalRecordView({ patient }: { patient: Patient }) {
         <div className={classes.columns}>
           <div className={classes.stack}>
             <RecordSummary record={record} patient={patient} />
+            <PhotosSummary patientId={patientId} />
             {timeline}
           </div>
           {plan}
@@ -78,6 +80,7 @@ export function ClinicalRecordView({ patient }: { patient: Patient }) {
           <Tabs.Panel value="resumen">
             <div className={classes.stack}>
               <RecordSummary record={record} patient={patient} onOpenPlan={() => setTab('plan')} />
+              <PhotosSummary patientId={patientId} />
             </div>
           </Tabs.Panel>
           <Tabs.Panel value="cronologia">{timeline}</Tabs.Panel>

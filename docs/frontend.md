@@ -47,12 +47,26 @@ Diferencias conocidas: la demo usa `PATCH` para confirmación y atención, enví
 - **Plan.** Cada cambio crea una revisión y conserva las anteriores. Un paso es conversado, acordado o realizado.
   «Realizado» exige elegir una visita con un procedimiento registrado. Acordar no reserva ni crea pendientes.
 - **Lo escrito sin guardar** queda solo en memoria, y se recupera si se cierra el panel sin querer. No usar `useDraft` con contenido clínico.
-- **Todavía no está:** registrar o corregir visitas, cargar alertas, seguimientos y fotos.
+- **Todavía no está:** registrar o corregir visitas, cargar alertas y seguimientos.
+
+## Fotografías y autorizaciones
+
+- **Sin fotos reales.** La demo es pública: la API simulada recibe qué ilustración dibujar (`variant`), nunca un archivo.
+  No agregar un selector de archivos ni la cámara hasta tener el almacenamiento privado. La API real recibirá bytes.
+- **Acceso.** Originales y miniaturas exigen rol médico y relación asistencial en cada pedido. Viajan con la sesión
+  (`requestFile`) y se muestran con una dirección temporal de la pestaña; no hay una dirección pública para compartir.
+- **Usos.** Cada decisión agrega una fila. Para una foto vale la última que la alcanza (`permissionFor`), y solo
+  «autorizado» y vigente habilita. Un rechazo o una revocación general anulan los permisos puntuales anteriores.
+- **Salidas.** Toda copia pasa por `POST …/photos/:id/copies`, que comprueba el permiso y deja constancia. Cualquier
+  formato o edición futura debe salir por ahí.
+- **Captura.** La vinculación dura 10 minutos y es de una sola visita. El celular confirma paciente y visita; si caduca,
+  confirma de nuevo; si se abre otra visita, la anterior deja de recibir. En la demo el celular es otra pestaña.
+- **Visitas.** `visitsOf`, en `mocks/handlers/photos.ts`, es el único lugar que las lee.
 
 ## Recorridos automáticos
 
 `npm run test:e2e` prueba en tamaño iPhone y MacBook los recorridos U01 a U08 de la guía (`e2e/guia.spec.ts`) y los
-errores críticos (`e2e/cuidados.spec.ts`). La fecha está fija en el 6 de enero de 2027. GitHub los corre también en
+errores críticos (`e2e/cuidados.spec.ts`), y las fotos (`e2e/fotos.spec.ts`). La fecha está fija en el 6 de enero de 2027. GitHub los corre también en
 WebKit, el motor de Safari; eso no reemplaza la prueba en los equipos reales.
 
 ## Sumar un módulo
@@ -97,4 +111,7 @@ Lunes a viernes de 9:00 a 17:00 y sábados de 9:00 a 12:00, confirmado por el co
 - Visitas, cantidades, indicaciones y alertas de ejemplo son inventadas; no sirven como referencia clínica.
 - El recorrido completo está en María Fernández, teléfono 5012 3456.
 - Hay un solo plan vigente por paciente. Si hacen falta varios en paralelo, hay que sumarlo.
+- «Todas las fotos» en una autorización incluye las que se tomen después.
+- Se pueden tomar fotos aunque falte registrar el fundamento de la documentación clínica: se muestra, no bloquea.
+- Se pueden sumar fotos a una visita pasada, con aviso de que no es de hoy.
 - La médica puede abrir la historia de una paciente sin turno indicando el motivo. Falta que lo confirme la titular.

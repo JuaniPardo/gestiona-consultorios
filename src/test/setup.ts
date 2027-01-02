@@ -23,3 +23,5 @@ vi.stubGlobal(
   },
 )
 Element.prototype.scrollIntoView = () => {}
+URL.createObjectURL = () => 'blob:prueba'
+URL.revokeObjectURL = () => {}
