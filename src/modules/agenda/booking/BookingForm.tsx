@@ -43,7 +43,8 @@ export function BookingForm({ draft, onChange, onDone }: BookingFormProps) {
   const professionalId = draft.professionalId ?? professional.id
 
   const set = (patch: Partial<BookingDraft>) => {
-    onChange({ ...draft, ...patch })
+    // Cambiar de paciente corta el vínculo con el pendiente de la anterior.
+    onChange({ ...draft, ...('patient' in patch && { followUpId: undefined }), ...patch })
     setMissing({})
     if (create.error) create.reset()
   }
@@ -85,6 +86,7 @@ export function BookingForm({ draft, onChange, onDone }: BookingFormProps) {
           originalText: draft.text,
           patientId: draft.patient?.id,
           serviceId: draft.serviceId ?? undefined,
+          followUpId: draft.followUpId,
           administrativeNote: draft.note,
           contactPreference: draft.contactPreference ?? undefined,
           acceptWarnings,

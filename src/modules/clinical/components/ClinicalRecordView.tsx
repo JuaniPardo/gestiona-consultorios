@@ -1,6 +1,5 @@
-import { Alert, Button, Tabs, Text, TextInput, Title } from '@mantine/core'
+import { Button, Tabs, Text, TextInput, Title } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
-import { TriangleAlert } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { useOrganization } from '@/core/auth/SessionProvider'
@@ -13,6 +12,8 @@ import { accessGrantSchema } from '../schemas'
 import { useClinicalRecord, useGrantAccess } from '../service'
 import type { NoCareRelationshipDetails } from '../types'
 import classes from './clinical.module.css'
+import { Alerts } from './Alerts'
+import { EncounterEntry } from './EncounterEntry'
 import { InitialSummaryForm, type SummaryDraft } from './InitialSummaryForm'
 import { PlanPanel } from './PlanPanel'
 import { RecordSummary } from './RecordSummary'
@@ -44,6 +45,7 @@ export function ClinicalRecordView({ patient }: { patient: Patient }) {
   const timeline = (
     <Timeline
       record={record}
+      patientId={patientId}
       // En la MacBook la última visita ya está desplegada arriba.
       openLatest={!wide}
       onAddSummary={can('clinical_records.write') ? () => setAddingSummary(true) : undefined}
@@ -52,13 +54,8 @@ export function ClinicalRecordView({ patient }: { patient: Patient }) {
 
   return (
     <div className={classes.stack}>
-      {record.alerts.length > 0 && (
-        <Alert color="warning" icon={<TriangleAlert aria-hidden />}>
-          {record.alerts.map((alert) => (
-            <div key={alert.id}>Alerta: {alert.text}</div>
-          ))}
-        </Alert>
-      )}
+      <Alerts alerts={record.alerts} patientId={patientId} />
+      {can('clinical_records.write') && <EncounterEntry record={record} patientId={patientId} />}
 
       {wide ? (
         <div className={classes.columns}>

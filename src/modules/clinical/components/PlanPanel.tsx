@@ -22,7 +22,14 @@ const GROUPS: { status: PlanStepStatus; icon: LucideIcon }[] = [
 
 type Panel = { type: 'add' } | { type: 'edit'; step: PlanStep } | { type: 'complete'; step: PlanStep }
 
-export function PlanPanel({ record, patientId }: { record: ClinicalRecord; patientId: string }) {
+interface PlanPanelProps {
+  record: ClinicalRecord
+  patientId: string
+  /** Consulta abierta: lo que se decida queda anotado en ella. */
+  encounterId?: string
+}
+
+export function PlanPanel({ record, patientId, encounterId }: PlanPanelProps) {
   const { organization, can } = useOrganization()
   const tz = organization.timezone
   const canWrite = can('clinical_records.write')
@@ -39,7 +46,7 @@ export function PlanPanel({ record, patientId }: { record: ClinicalRecord; patie
 
   const apply = (input: PlanChangeInput, onSuccess?: () => void) =>
     change.mutate(
-      { baseRevision: current?.revision ?? 0, change: input, idempotencyKey: newId() },
+      { baseRevision: current?.revision ?? 0, change: input, encounterId, idempotencyKey: newId() },
       { onSuccess },
     )
 
@@ -104,7 +111,7 @@ export function PlanPanel({ record, patientId }: { record: ClinicalRecord; patie
 
       {steps.some((s) => s.status === 'agreed') && (
         <Text size="sm" c="dimmed" mt="sm">
-          Acordar un paso no reserva un turno.
+          Acordar un paso no reserva un turno.{encounterId && ' Lo que hagas hoy se marca al cerrar la consulta.'}
         </Text>
       )}
 
@@ -144,6 +151,7 @@ export function PlanPanel({ record, patientId }: { record: ClinicalRecord; patie
           <PlanStepForm
             key={panel.type === 'edit' ? panel.step.id : 'add'}
             patientId={patientId}
+            encounterId={encounterId}
             baseRevision={current?.revision ?? 0}
             step={panel.type === 'edit' ? panel.step : undefined}
             draft={drafts[panel.type === 'edit' ? panel.step.id : 'add']}

@@ -29,6 +29,8 @@ export const appointmentInputSchema = z
     serviceId: z.string().optional(),
     administrativeNote: note,
     contactPreference: z.enum(['whatsapp', 'call', 'none']).optional(),
+    /** Pendiente que se resuelve con este turno. */
+    followUpId: z.string().optional(),
     /** La persona ya vio las advertencias y decidió seguir. */
     acceptWarnings: z.boolean().default(false),
   })

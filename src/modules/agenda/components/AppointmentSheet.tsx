@@ -5,9 +5,12 @@ import { Link } from 'react-router'
 import { useOrganization } from '@/core/auth/SessionProvider'
 import { useDraft } from '@/core/drafts'
 import { isApiError } from '@/core/http/client'
-import { addMinutes, formatLongDate, formatRelativeDate, localDateOf, localTimeOf, minutesBetween, toInstant, type LocalDate } from '@/core/time'
+import { addMinutes, formatLongDate, formatRelativeDate, localDateOf, localTimeOf, minutesBetween, toInstant, today, type LocalDate } from '@/core/time'
 import { formatPhone } from '@/core/text'
 import { useServices } from '@/modules/catalog/service'
+import { StartEncounterButton } from '@/modules/clinical/components/StartEncounterButton'
+import { RetakeFollowUp } from '@/modules/followups/components/RetakeFollowUp'
+import { useFollowUps } from '@/modules/followups/service'
 import { PatientForm } from '@/modules/patients/components/PatientForm'
 import { patientFromQuery } from '@/modules/patients/components/PatientMatches'
 import { PatientSelector, type PatientRef } from '@/modules/patients/components/PatientSelector'
@@ -53,7 +56,7 @@ interface EditDraft {
   newPatient?: Partial<PatientInput>
 }
 
-type Mode = 'view' | 'move' | 'edit' | 'new-patient' | 'cancel'
+type Mode = 'view' | 'move' | 'edit' | 'new-patient' | 'cancel' | 'retake'
 
 function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onClose: () => void; onMoved?: (date: LocalDate) => void }) {
   const { organization, can, draftKey } = useOrganization()
@@ -96,6 +99,7 @@ function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onCl
     )
 
   const canWrite = can('appointments.write')
+  const followUp = useFollowUps().data?.find((f) => f.appointmentId === current.id)
   const date = localDateOf(current.start, tz)
   const go = (next: Mode) => {
     update.reset()
@@ -274,6 +278,15 @@ function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onCl
     )
   }
 
+  if (mode === 'retake' && followUp) {
+    return (
+      <>
+        <Text>Turno cancelado. El horario quedó libre.</Text>
+        <RetakeFollowUp followUp={followUp} onDone={onClose} />
+      </>
+    )
+  }
+
   const cancelled = current.attention === 'cancelled'
   const open = current.attention === 'scheduled'
   const missing = missingLabel(current)
@@ -319,6 +332,9 @@ function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onCl
           {can('clinical_records.read') ? 'Abrir historia' : 'Ver ficha'}
         </Anchor>
       )}
+      {current.patientId && can('clinical_records.write') && !cancelled && current.attention !== 'no_show' && date <= today(tz) && (
+        <StartEncounterButton patientId={current.patientId} appointmentId={current.id} />
+      )}
       <Text size="sm" c="dimmed">
         {SYNC_LABELS[current.sync]}
       </Text>
@@ -334,6 +350,7 @@ function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onCl
               loading={update.isPending}
               onClick={() =>
                 save({ attention: 'cancelled' }, () => {
+                  if (followUp) return setMode('retake')
                   onClose()
                   notifications.show({ message: 'Turno cancelado. El horario quedó libre.' })
                 })

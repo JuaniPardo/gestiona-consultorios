@@ -6,7 +6,7 @@ import { CORVERA } from './corvera'
 import { buildGoogleEvents } from './google'
 
 /** Subir al cambiar los datos de ejemplo: cada navegador los regenera al abrir. */
-const SEED_VERSION = 5
+const SEED_VERSION = 6
 
 export async function resetDemo(): Promise<void> {
   const now = nowInstant()
@@ -26,6 +26,8 @@ export async function resetDemo(): Promise<void> {
     await db.initialSummaries.bulkAdd(data.initialSummaries)
     await db.clinicalAlerts.bulkAdd(data.clinicalAlerts)
     await db.planRevisions.bulkAdd(data.planRevisions)
+    await db.procedureTemplates.bulkAdd(data.procedureTemplates)
+    await db.followUps.bulkAdd(data.followUps)
     await db.googleEvents.bulkAdd(buildGoogleEvents(data, CORVERA))
     await db.meta.add({ key: 'seedVersion', value: SEED_VERSION })
   })

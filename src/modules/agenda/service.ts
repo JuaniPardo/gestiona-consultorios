@@ -61,6 +61,9 @@ function useAgendaInvalidation() {
     Promise.all([
       client.invalidateQueries({ queryKey: orgKeys.appointments(organization.id) }),
       client.invalidateQueries({ queryKey: orgKeys.availability(organization.id) }),
+      // Agendar o cancelar cambia los pendientes vinculados, también los que muestra la ficha.
+      client.invalidateQueries({ queryKey: orgKeys.followUps(organization.id) }),
+      client.invalidateQueries({ queryKey: ['org', organization.id, 'clinical'] }),
     ])
 }
 

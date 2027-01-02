@@ -4,11 +4,12 @@ import { useOrganization } from '@/core/auth/SessionProvider'
 import { localTimeOf } from '@/core/time'
 import { Chip, ChipGroup } from '@/shared/Chip'
 import { describeDifference, formatElapsed, formatHistoryDate, formatHistoryInstant } from '../domain/labels'
+import { describeOutcome } from '../domain/outcome'
 import { diffPlans } from '../domain/plan'
 import type { ClinicalRecord, EncounterView } from '../types'
+import { Amendments, AmendSheet, contentFacts } from './Amendments'
 import classes from './clinical.module.css'
 import { Facts } from './Facts'
-import { Procedures } from './Procedures'
 
 const SUMMARY = 'resumen'
 
@@ -25,16 +26,19 @@ function decisionsIn(record: ClinicalRecord, encounter: EncounterView): string[]
 
 interface TimelineProps {
   record: ClinicalRecord
+  patientId: string
   openLatest: boolean
   onAddSummary?: () => void
 }
 
-export function Timeline({ record, openLatest, onAddSummary }: TimelineProps) {
-  const { organization } = useOrganization()
+export function Timeline({ record, patientId, openLatest, onAddSummary }: TimelineProps) {
+  const { organization, can } = useOrganization()
   const tz = organization.timezone
   const { encounters, initialSummary } = record
   const [treatment, setTreatment] = useState<string | null>(null)
   const [open, setOpen] = useState<string[]>(openLatest && encounters[0] ? [encounters[0].id] : [])
+
+  const [amending, setAmending] = useState<EncounterView | null>(null)
 
   const treatments = [...new Set(encounters.flatMap((e) => e.procedures.map((p) => p.name)))]
   const shown = treatment ? encounters.filter((e) => e.procedures.some((p) => p.name === treatment)) : encounters
@@ -74,11 +78,7 @@ export function Timeline({ record, openLatest, onAddSummary }: TimelineProps) {
               <Accordion.Panel>
                 <Facts
                   items={[
-                    ['Motivo', encounter.reason],
-                    ['Objetivo de la paciente', encounter.objective],
-                    ['Evaluación', encounter.evaluation],
-                    ['Qué se hizo', <Procedures key="p" procedures={encounter.procedures} />],
-                    ['Indicaciones', encounter.indications],
+                    ...contentFacts(encounter),
                     [
                       'Qué se decidió para el plan',
                       decisions.length > 0 && (
@@ -89,12 +89,19 @@ export function Timeline({ record, openLatest, onAddSummary }: TimelineProps) {
                         </ul>
                       ),
                     ],
+                    ['Cómo sigue', describeOutcome(encounter.outcome, record.followUps, tz)],
                   ]}
                 />
                 <Text size="sm" c="dimmed" mt="md">
                   Cerrada por {encounter.professionalName}, {localTimeOf(encounter.closedAt, tz)}
                   {!encounter.appointmentId && '. Sin turno previo'}
                 </Text>
+                <Amendments encounter={encounter} />
+                {can('clinical_records.write') && (
+                  <Button variant="subtle" px={0} onClick={() => setAmending(encounter)}>
+                    Corregir esta visita
+                  </Button>
+                )}
               </Accordion.Panel>
             </Accordion.Item>
           )
@@ -120,6 +127,7 @@ export function Timeline({ record, openLatest, onAddSummary }: TimelineProps) {
           Agregar resumen anterior
         </Button>
       )}
+      <AmendSheet patientId={patientId} encounter={amending} onClose={() => setAmending(null)} />
     </section>
   )
 }

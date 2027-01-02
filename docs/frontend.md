@@ -46,13 +46,29 @@ Diferencias conocidas: la demo usa `PATCH` para confirmación y atención, enví
   autorización con motivo. Cada solicitud lo comprueba. El resto del equipo ve solo los datos administrativos.
 - **Plan.** Cada cambio crea una revisión y conserva las anteriores. Un paso es conversado, acordado o realizado.
   «Realizado» exige elegir una visita con un procedimiento registrado. Acordar no reserva ni crea pendientes.
-- **Lo escrito sin guardar** queda solo en memoria, y se recupera si se cierra el panel sin querer. No usar `useDraft` con contenido clínico.
-- **Todavía no está:** registrar o corregir visitas, cargar alertas, seguimientos y fotos.
+- **Lo escrito en un panel sin guardar** queda solo en memoria, y se recupera si se cierra el panel sin querer. No usar `useDraft` con contenido clínico.
+- **Todavía no está:** corregir el resumen anterior al sistema y las fotos.
+
+## Registro de la consulta y pendientes
+
+- **Dos tablas, un id.** `encounterDrafts` tiene la consulta abierta y `encounters` la cerrada. Al cerrar, el id se
+  conserva: lo que apunte a la visita sirve desde el borrador.
+- **Autoguardado.** `Autosaver` guarda de a un pedido, reintenta y se detiene si otra ventana cambió lo mismo. El
+  borrador va a la API, nunca a `useDraft`.
+- **Plantillas y repetir.** Proponen zonas y productos, sin marcar zonas ni cargar cantidades. Lo copiado de otra visita
+  muestra la cantidad anterior y exige confirmar la revisión.
+- **Cerrar** pide una de tres salidas y guarda todo junto o nada. `checkContent` decide qué falta, en pantalla y en la API.
+- **Corregir.** La visita cerrada no se modifica. Cada corrección guarda el contenido completo y su motivo; leer siempre
+  con `applyAmendments` o `encountersOf`.
+- **Pendientes.** Agendar al cerrar también crea un pendiente unido al turno: si el turno se cancela, vuelve a la bandeja.
+  Ese estado se calcula al leer. Para agendar uno, pasar `followUpId` a `openBooking`.
+- **Recepción** ve los pendientes que tiene a cargo alguien sin rol médico, sin el motivo. La API no lo envía.
+- **Descartar.** Un módulo que guarde algo de la visita suma su control en `assertDiscardable`.
 
 ## Recorridos automáticos
 
-`npm run test:e2e` prueba en tamaño iPhone y MacBook los recorridos U01 a U08 de la guía (`e2e/guia.spec.ts`) y los
-errores críticos (`e2e/cuidados.spec.ts`). La fecha está fija en el 6 de enero de 2027. GitHub los corre también en
+`npm run test:e2e` prueba en tamaño iPhone y MacBook los recorridos U01 a U09 de la guía (`e2e/guia.spec.ts`) y los
+errores críticos (`e2e/cuidados.spec.ts` y `e2e/consulta.spec.ts`). La fecha está fija en el 6 de enero de 2027. GitHub los corre también en
 WebKit, el motor de Safari; eso no reemplaza la prueba en los equipos reales.
 
 ## Sumar un módulo
@@ -71,6 +87,7 @@ WebKit, el motor de Safari; eso no reemplaza la prueba en los equipos reales.
 | `PatientSelector`, `PatientForm` | Elegir, crear o editar una paciente |
 | `SlotPicker`, `SaveIssue` | Elegir horario y resolver conflictos al guardar |
 | `AgendaTabs`, `useWeek`, `WeekNav` | Cambiar de vista y de semana; la fecha vive en `?fecha=` |
+| `StartEncounterButton` | Empezar o retomar la consulta de una paciente |
 | `interpretText` | Separar «María Botox» en persona y servicio |
 
 ## Completar turnos y Google simulado
@@ -97,4 +114,5 @@ Lunes a viernes de 9:00 a 17:00 y sábados de 9:00 a 12:00, confirmado por el co
 - Visitas, cantidades, indicaciones y alertas de ejemplo son inventadas; no sirven como referencia clínica.
 - El recorrido completo está en María Fernández, teléfono 5012 3456.
 - Hay un solo plan vigente por paciente. Si hacen falta varios en paralelo, hay que sumarlo.
+- Plazos, tipos de seguimiento y plantillas son propuestas. El lote es opcional y las alertas son texto libre.
 - La médica puede abrir la historia de una paciente sin turno indicando el motivo. Falta que lo confirme la titular.
