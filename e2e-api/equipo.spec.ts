@@ -155,3 +155,27 @@ test('contraseña incorrecta, ingreso vencido que se renueva solo y salida', asy
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Ingresar' })).toBeVisible()
 })
+
+test('recepción pone la foto de perfil y aparece en el buscador de otra persona', async ({ browser }) => {
+  const phone = await open(browser, iphone, 'sofia@corvera.test')
+  await openStory(phone)
+  await phone.getByRole('button', { name: 'Foto de perfil' }).click()
+  await sheet(phone).locator('input[type=file]').setInputFiles({ name: 'perfil.jpg', mimeType: 'image/jpeg', buffer: await drawing(phone) })
+  await expect(sheet(phone).getByRole('button', { name: 'Cambiar foto' })).toBeVisible()
+
+  const desk = await open(browser, macbook, 'patricia@corvera.test')
+  const asked: string[] = []
+  desk.on('request', (r) => r.url().includes('/patient-avatars') && asked.push(r.url()))
+  await nav(desk).getByRole('link', { name: 'Pacientes' }).click()
+  await desk.getByLabel('Buscar pacientes').fill('5012 3456')
+  const photo = desk.getByRole('link', { name: /María Fernández/ }).locator('img')
+  await expect(photo).toHaveJSProperty('naturalWidth', 160)
+  // Ya la tiene: volver a buscar no la pide otra vez.
+  const before = asked.length
+  await desk.getByLabel('Buscar pacientes').fill('maria fer')
+  await expect(photo).toBeVisible()
+  expect(asked.length).toBe(before)
+
+  await sheet(phone).getByRole('button', { name: 'Quitar' }).click()
+  await expect(sheet(phone).getByRole('button', { name: 'Agregar foto' })).toBeVisible()
+})

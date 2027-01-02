@@ -3,9 +3,10 @@ import { z } from 'zod'
 import { newId } from '@/core/ids'
 import { nowInstant } from '@/core/time'
 import { findDuplicates, searchPatients } from '@/modules/patients/domain/search'
-import { patientInputSchema } from '@/modules/patients/schemas'
+import { MAX_AVATARS, patientInputSchema } from '@/modules/patients/schemas'
 import { patientName, type Patient } from '@/modules/patients/types'
 import { db } from '../db'
+import { drawAvatar, exampleAvatar } from '../seed/avatars'
 import { authorize, createOnce, exclusive, HttpProblem, parseBody, respond, respondWrite } from './http'
 
 const ofOrganization = (orgId: string) => db.patients.where('organizationId').equals(orgId).toArray()
@@ -20,7 +21,40 @@ export async function findPatient(orgId: string, id: string): Promise<Patient> {
 const createSchema = patientInputSchema.extend({ acceptDuplicates: z.boolean().default(false) })
 const updateSchema = patientInputSchema.extend({ version: z.number().int() })
 
+async function saveAvatar(orgId: string, id: string, change: (current: Patient) => string | undefined): Promise<Patient> {
+  const current = await findPatient(orgId, id)
+  const next = { ...current, avatarId: change(current) }
+  await db.patients.put(next)
+  return next
+}
+
 export const patientHandlers = [
+  http.get('*/api/v1/organizations/:orgId/patient-avatars', ({ request, params }) =>
+    respond(async () => {
+      const { organization } = await authorize(request, params.orgId, 'patients.read')
+      const ids = (new URL(request.url).searchParams.get('ids') ?? '').split(',').slice(0, MAX_AVATARS)
+      const current = new Set((await ofOrganization(organization.id)).map((p) => p.avatarId))
+      return ids.filter((id) => id && current.has(id)).map(drawAvatar)
+    }),
+  ),
+
+  http.put('*/api/v1/organizations/:orgId/patients/:id/avatar', ({ request, params }) =>
+    respondWrite(async () => {
+      const { organization } = await authorize(request, params.orgId, 'patients.write')
+      return exclusive(() =>
+        saveAvatar(organization.id, String(params.id), ({ id, avatarId }) =>
+          exampleAvatar(id, avatarId ? Number(avatarId.split('-')[2]) + 1 : 0)),
+      )
+    }),
+  ),
+
+  http.delete('*/api/v1/organizations/:orgId/patients/:id/avatar', ({ request, params }) =>
+    respondWrite(async () => {
+      const { organization } = await authorize(request, params.orgId, 'patients.write')
+      return exclusive(() => saveAvatar(organization.id, String(params.id), () => undefined))
+    }),
+  ),
+
   http.get('*/api/v1/organizations/:orgId/patients', ({ request, params }) =>
     respond(async () => {
       const { organization } = await authorize(request, params.orgId, 'patients.read')

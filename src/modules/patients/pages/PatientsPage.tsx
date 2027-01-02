@@ -8,6 +8,7 @@ import { maskPhone } from '@/core/text'
 import { Page } from '@/shared/Page'
 import { Sheet } from '@/shared/Sheet'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/states'
+import { PatientAvatar } from '../components/PatientAvatar'
 import { PatientForm } from '../components/PatientForm'
 import { patientFromQuery } from '../components/PatientMatches'
 import { usePatients } from '../service'
@@ -67,6 +68,7 @@ export function PatientsPage() {
               {data.items.map((p) => (
                 <li key={p.id}>
                   <Link to={pathTo(p.id)}>
+                    <PatientAvatar patient={p} />
                     <strong>{patientName(p)}</strong>
                     <span>{p.phone ? maskPhone(p.phone) : 'Sin teléfono'}</span>
                   </Link>

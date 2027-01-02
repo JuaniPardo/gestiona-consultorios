@@ -36,10 +36,13 @@
 }
 
 .list strong {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 600;
 }
 
-.list span {
+.list a > span:last-child {
   flex: none;
   font-size: 15px;
   font-variant-numeric: tabular-nums;

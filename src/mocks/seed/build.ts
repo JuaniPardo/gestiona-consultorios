@@ -3,6 +3,7 @@ import { addDays, addMinutes, minutesBetween, overlaps, toInstant, weekdayOf, ty
 import type { Appointment, CalendarEvent, CalendarSource } from '@/modules/agenda/types'
 import type { Professional, Service } from '@/modules/catalog/types'
 import type { Patient } from '@/modules/patients/types'
+import { exampleAvatar } from './avatars'
 import type { MembershipRow } from '../db'
 import { CORVERA, CORVERA_HOURS, CORVERA_SERVICES, HOLIDAYS } from './corvera'
 
@@ -106,6 +107,8 @@ export function buildSeed(todayDate: LocalDate, now: Instant): SeedData {
     id: `pat_${String(i + 1).padStart(3, '0')}`,
     organizationId,
     ...p,
+    // Algunas sin foto: es opcional.
+    avatarId: i % 3 === 0 ? exampleAvatar(`pat_${i}`) : undefined,
     createdAt,
     updatedAt: createdAt,
     version: 1,

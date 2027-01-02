@@ -21,3 +21,17 @@ export async function inspect(bytes: Uint8Array): Promise<{ contentType: string;
 
 /** Para lo que sale de la historia: misma imagen, sin lugar, fecha ni datos del teléfono. */
 export const withoutMetadata = (bytes: Uint8Array): Promise<Buffer> => open(bytes).autoOrient().jpeg({ quality: 92 }).toBuffer()
+
+/** La app ya manda la foto reducida: algo más grande que esto no salió de ahí. */
+const MAX_AVATAR_PIXELS = 4_000_000
+
+/** Foto de perfil: cuadrada, de unos pocos KB y sin datos del teléfono. `null`: no es una foto admitida. */
+export async function toAvatar(bytes: Uint8Array): Promise<Buffer | null> {
+  try {
+    const image = sharp(bytes, { limitInputPixels: MAX_AVATAR_PIXELS })
+    if (!CONTENT_TYPE[(await image.metadata()).format ?? '']) return null
+    return await image.autoOrient().resize(160, 160, { fit: 'cover' }).webp({ quality: 75 }).toBuffer()
+  } catch {
+    return null
+  }
+}
