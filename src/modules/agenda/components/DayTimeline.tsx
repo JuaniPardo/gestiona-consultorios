@@ -2,7 +2,7 @@ import { UnstyledButton } from '@mantine/core'
 import { Plus } from 'lucide-react'
 import { useOrganization } from '@/core/auth/SessionProvider'
 import { formatDuration, localTimeOf, minutesBetween, type Instant } from '@/core/time'
-import { appointmentTitle, missingLabel, statusOf } from '../domain/labels'
+import { appointmentTitle, depositTag, missingLabel, statusOf } from '../domain/labels'
 import type { TimelineItem } from '../domain/timeline'
 import type { AppointmentView } from '../types'
 import classes from './DayTimeline.module.css'
@@ -65,6 +65,7 @@ interface AppointmentCardProps {
 
 export function AppointmentCard({ appointment, current = false, onOpen }: AppointmentCardProps) {
   const status = statusOf(appointment)
+  const deposit = depositTag(appointment)
   const missing = appointment.attention === 'scheduled' ? missingLabel(appointment) : null
   return (
     <UnstyledButton className={classes.card} data-current={current || undefined} onClick={() => onOpen(appointment)}>
@@ -72,11 +73,12 @@ export function AppointmentCard({ appointment, current = false, onOpen }: Appoin
       <span className={classes.detail}>
         {[appointment.serviceName, formatDuration(minutesBetween(appointment.start, appointment.end))].filter(Boolean).join(' · ')}
       </span>
-      {(current || missing || status) && (
+      {(current || missing || status || deposit) && (
         <span className={classes.tags}>
           {current && <em data-tone="brand">Ahora</em>}
           {missing && <em data-tone="warning">{missing}</em>}
           {status && <em data-tone={status.tone}>{status.text}</em>}
+          {deposit && <em data-tone={deposit.tone}>{deposit.text}</em>}
         </span>
       )}
     </UnstyledButton>

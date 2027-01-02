@@ -182,7 +182,7 @@ export const reconciliationHandlers = [
         const now = nowInstant()
         const appointment: Appointment = {
           id: newId(), organizationId: orgId, professionalId, start: event.start, end: event.end,
-          originalText: event.title, origin: 'google', confirmation: 'not_requested', attention: 'scheduled',
+          originalText: event.title, origin: 'google', confirmation: 'not_requested', deposit: 'pending', attention: 'scheduled',
           sync: 'synced', version: 1, createdAt: now, updatedAt: now,
         }
         // El turno ocupa el lugar del evento y queda vinculado al mismo evento de Google.

@@ -37,6 +37,12 @@ export const CONTACT_LABELS: Record<ContactPreference, string> = {
   none: 'Prefiere que no la contacten',
 }
 
+/** La seña va aparte del estado: «Confirmado» y «Sin seña» pueden ser ciertos a la vez. */
+export function depositTag(a: AppointmentView): { text: string; tone: 'success' | 'neutral' } | null {
+  if (a.deposit === 'received') return { text: 'Señado', tone: 'success' }
+  return a.attention === 'scheduled' ? { text: 'Sin seña', tone: 'neutral' } : null
+}
+
 /** El único estado que ayuda a decidir ahora, o ninguno. */
 export function statusOf(a: AppointmentView): { text: string; tone: 'success' | 'warning' | 'danger' | 'neutral' } | null {
   if (a.attention === 'cancelled') return { text: 'Cancelado', tone: 'neutral' }
