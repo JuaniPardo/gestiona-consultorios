@@ -1,12 +1,22 @@
 import type { LocalDate } from '@/core/time'
-import type { DecisionUse, ImageDecision, ImageUse, Photo, UseState } from '../types'
+import type { DecisionKind, DecisionUse, ImageDecision, ImageUse, Photo, UseState } from '../types'
 
-type Target = Pick<Photo, 'id' | 'encounterId'>
+/**
+ * SUPUESTO SIN VALIDAR: autorizar «todas las fotos» incluye las que se tomen después.
+ * Para cambiarlo alcanza con poner `false`: cambian los textos y las autorizaciones nuevas.
+ * Cada decisión guarda con qué regla se registró, así que las anteriores no se alteran.
+ */
+export const ALL_PHOTOS_INCLUDE_FUTURE: boolean = true
 
-const covers = ({ scope }: ImageDecision, photo: Target): boolean => {
+/** Un rechazo o una revocación general siempre alcanzan también a lo que venga. */
+export const includesFuture = (decision: DecisionKind): boolean => decision !== 'granted' || ALL_PHOTOS_INCLUDE_FUTURE
+
+type Target = Pick<Photo, 'id' | 'encounterId' | 'takenAt'>
+
+const covers = ({ scope, recordedAt }: ImageDecision, photo: Target): boolean => {
   switch (scope.kind) {
     case 'all':
-      return true
+      return scope.includesFuture !== false || photo.takenAt <= recordedAt
     case 'encounter':
       return scope.encounterId === photo.encounterId
     case 'photos':
@@ -52,7 +62,7 @@ export function summarizeUse(
   today: LocalDate,
 ): UseSummary {
   // Una toma futura cualquiera: solo la alcanza lo que vale para todas.
-  const general = permissionFor(decisions, { id: '', encounterId: '' }, use, today)
+  const general = permissionFor(decisions, { id: '', encounterId: '', takenAt: '9999' }, use, today)
   const states = photos.map((photo) => permissionFor(decisions, photo, use, today))
   const granted = states.filter((s) => s === 'granted').length
   const total = photos.length

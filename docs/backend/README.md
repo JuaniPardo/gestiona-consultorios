@@ -2,9 +2,9 @@
 
 Etapa P0 de la guía de producto (secciones 06 a 13, 17 y 18, pendiente V06). Precios consultados el 1 de enero de 2027.
 
-**Estado.** La entrega A está construida en [`server/`](../../server): ingreso, organizaciones, permisos, pacientes, agenda
-con seña y «Completar turnos». Corre en local con datos ficticios; no hay servicios contratados ni creados. Historia,
-fotos, Google y WhatsApp siguen siendo diseño. Para probarla: [desarrollo.md](desarrollo.md).
+**Estado.** Las entregas A y B están construidas en [`server/`](../../server): ingreso, permisos, pacientes, agenda con
+seña, «Completar turnos», historia, plan, consulta, pendientes y fotos. Se probaron en local con datos ficticios, las
+fotos contra un emulador de R2. Google y WhatsApp siguen siendo diseño. Para probarla: [desarrollo.md](desarrollo.md).
 
 ## Resumen
 
@@ -28,7 +28,7 @@ fotos, Google y WhatsApp siguen siendo diseño. Para probarla: [desarrollo.md](d
 | [03 · API](03-api.md) | Reglas comunes; el contrato está en [openapi.yaml](openapi.yaml) y coincide con lo que usa la demo |
 | [04 · Backend y alojamiento](04-backend-y-alojamiento.md) | Opciones, costos, respaldo y recomendación |
 | [Desarrollo](desarrollo.md) | Cómo correrla, probarla y qué falta antes de usarla con datos reales |
-| [server/migrations/](../../server/migrations) | Esquema real de la entrega A |
+| [server/migrations/](../../server/migrations) | Esquema real de las entregas A y B |
 | [sql/](sql/) | Diseño de las entregas siguientes y pruebas de la base |
 
 ## Entregas
@@ -37,7 +37,7 @@ fotos, Google y WhatsApp siguen siendo diseño. Para probarla: [desarrollo.md](d
 |---|---|---|
 | A · Piloto de agenda | Organización, equipo, pacientes (ficha administrativa), turnos, bloqueos, «Completar turnos», auditoría | `01` |
 | A+ · Google | Importar, vincular y, al final, escribir en Google | `02` |
-| B · Consulta | Historia, plan, seguimientos y fotos | `03` |
+| B · Consulta | Historia, plan, seguimientos y fotos | `server/migrations/0003` |
 | Propuesto | Consentimiento informado, alergias, lote y complicaciones | `04`, **sin validar con la médica titular** |
 
 Para que el piloto no obligue a cargar dos veces, conviene sumar la lectura de Google (P1) antes de empezar a
@@ -52,5 +52,6 @@ usarlo con turnos reales.
 | Acceso clínico entre profesionales | Médica titular | Cada una ve a quienes atiende; habilitarse sin turno o compartir exige un motivo |
 | Perfil «Ampliado» de Google | Juan | No incluirlo: muestra tratamiento y teléfono. Se puede agregar después |
 | Seña: medio de pago, devolución y plazo para señar | Juan | Por ahora se registra si se señó y el monto |
-| Agregados clínicos (`04`) | Médica titular | Revisarlos con ella antes de la entrega B |
+| Agregados clínicos (`04`) | Médica titular | No están en la entrega B. Revisarlos con ella antes de usar la historia con datos reales |
+| Si autorizar «todas las fotos» incluye las futuras | Médica titular | Sí, por ahora. Se cambia en [un solo lugar](01-modelo-de-datos.md#todas-las-fotos) |
 | Conservación y tratamiento de datos de salud | Asesoría local | Ver [requisitos por confirmar](04-backend-y-alojamiento.md#requisitos-locales-por-confirmar) |

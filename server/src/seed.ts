@@ -1,10 +1,14 @@
 import { createHash } from 'node:crypto'
 import pg from 'pg'
+import sharp from 'sharp'
 import { nowInstant, today } from '@/core/time'
 import { normalizeText } from '@/core/text'
 // Únicos datos que se comparten con la demo: los mismos ejemplos ficticios.
-import { buildSeed, DEMO_USERS } from '@/mocks/seed/build'
+import { buildSeed, DEMO_USERS, type SeedData } from '@/mocks/seed/build'
+import { addClinicalData, type ClinicalSeed } from '@/mocks/seed/clinical'
 import { CORVERA } from '@/mocks/seed/corvera'
+import { buildPhotoSeed } from '@/mocks/seed/photos'
+import type { Storage } from './storage'
 
 /** Cuentas ficticias. El dominio `.test` está reservado: ningún correo puede llegarle a alguien. */
 export const SEED_ACCOUNTS: Record<string, string> = {
@@ -20,19 +24,82 @@ const uid = (key: string): string => {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`
 }
 
+type Insert = (table: string, rows: Record<string, unknown>[]) => Promise<void>
+
+async function insertClinical(insert: Insert, org: string, data: SeedData & ClinicalSeed) {
+  const owner = (row: { patientId: string }) => ({ organization_id: org, patient_id: uid(row.patientId) })
+  const service = (id: string | undefined) => id && uid(id)
+  const userOf = (professionalId: string) => uid(data.professionals.find((p) => p.id === professionalId)!.userId!)
+  await insert('clinical.encounters', data.encounters.map((e) => ({
+    id: uid(e.id), ...owner(e), professional_id: uid(e.professionalId), appointment_id: e.appointmentId && uid(e.appointmentId),
+    occurred_at: e.occurredAt, closed_at: e.closedAt, outcome: e.outcome?.type ?? 'on_demand', draft_version: 1,
+  })))
+  await insert('clinical.encounter_versions', data.encounters.map(({ reason, objective, evaluation, procedures, indications, ...e }) => ({
+    id: uid(`version:${e.id}`), ...owner(e), encounter_id: uid(e.id), version: 1, author_id: userOf(e.professionalId),
+    content: { reason, objective, evaluation, indications, procedures: procedures.map((p) => ({ ...p, serviceId: service(p.serviceId) })) },
+    saved_at: e.closedAt, locked_at: e.closedAt,
+  })))
+  await insert('clinical.initial_summaries', data.initialSummaries.map((s) => ({
+    id: uid(s.id), ...owner(s), content: s.text, as_of: s.asOf, source: s.source, author_id: uid(s.authorId), recorded_at: s.recordedAt,
+  })))
+  await insert('clinical.clinical_alerts', data.clinicalAlerts.map((a) => ({
+    id: uid(a.id), ...owner(a), detail: a.text, recorded_by: uid(DEMO_USERS.patricia), recorded_at: a.recordedAt,
+  })))
+  await insert('clinical.plan_revisions', data.planRevisions.map((r) => ({
+    id: uid(r.id), ...owner(r), revision: r.revision, author_id: uid(r.authorId), created_at: r.createdAt,
+    encounter_id: r.encounterId && uid(r.encounterId), steps: r.steps.map((s) => ({ ...s, encounterId: s.encounterId && uid(s.encounterId) })),
+  })))
+  await insert('clinical.procedure_templates', data.procedureTemplates.map(({ id, serviceId, name, zones, products, indications }) => ({
+    id: uid(id), organization_id: org, service_id: service(serviceId), name, content: { zones, products, indications },
+    version: 1, updated_at: nowInstant(),
+  })))
+  await insert('app.follow_ups', data.followUps.map((f) => ({
+    id: uid(f.id), ...owner(f), encounter_id: uid(f.encounterId), responsible_membership_id: uid(`miembro:${f.responsibleUserId}`),
+    kind: f.kind, review_on: f.reviewOn, status: f.status, appointment_id: f.appointmentId && uid(f.appointmentId), version: 1,
+    created_at: f.createdAt, updated_at: f.updatedAt,
+  })))
+  await insert('clinical.follow_up_reasons', data.followUps.map((f) => ({ ...owner(f), follow_up_id: uid(f.id), reason: f.reason })))
+}
+
+/** Los mismos dibujos de la demo, como imagen. Ninguna es la foto de una persona. */
+async function insertPhotos(insert: Insert, org: string, data: SeedData & ClinicalSeed, storage: Storage | undefined) {
+  const { photos, photoFiles, imageDecisions } = buildPhotoSeed(data)
+  const owner = (row: { patientId: string }) => ({ organization_id: org, patient_id: uid(row.patientId) })
+  await insert('clinical.image_use_decisions', imageDecisions.map((d) => ({
+    id: uid(d.id), ...owner(d), use: d.use, decision: d.decision, scope: 'all', includes_future: true, evidence: d.evidence,
+    recorded_by: uid(d.recordedBy), recorded_at: d.recordedAt,
+  })))
+  if (!storage) return
+  const rows = await Promise.all(photos.map(async (photo) => {
+    const drawing = photoFiles.find((f) => f.photoId === photo.id)!
+    const [original, thumbnail] = await Promise.all([drawing.original, drawing.thumbnail].map((svg) => sharp(Buffer.from(svg)).jpeg().toBuffer()))
+    const folder = `${org}/${uid(photo.patientId)}/${uid(photo.id)}`
+    await storage.put(`${folder}/original`, original!, 'image/jpeg')
+    await storage.put(`${folder}/miniatura`, thumbnail!, 'image/jpeg')
+    return {
+      id: uid(photo.id), ...owner(photo), encounter_id: uid(photo.encounterId), zone: photo.zone, view: photo.view, taken_at: photo.takenAt,
+      content_type: 'image/jpeg', byte_size: original!.length, sha256: `\\x${createHash('sha256').update(original!).digest('hex')}`,
+      uploaded_by: uid(photo.takenBy),
+    }
+  }))
+  await insert('clinical.photos', rows)
+}
+
 /**
  * Carga la institución de ejemplo en una base vacía. `subjectOf` da el identificador de
- * cada cuenta en el proveedor de acceso.
+ * cada cuenta en el proveedor de acceso. Sin `storage` no carga fotos.
  */
-export async function seed(connectionString: string, subjectOf: (email: string) => string): Promise<void> {
-  const data = buildSeed(today(CORVERA.timezone), nowInstant())
+export async function seed(connectionString: string, subjectOf: (email: string) => string, storage?: Storage): Promise<void> {
+  const day = today(CORVERA.timezone)
+  const data = addClinicalData(buildSeed(day, nowInstant()), day, nowInstant())
   const client = new pg.Client({ connectionString })
   await client.connect()
-  const insert = async (table: string, rows: Record<string, unknown>[]) => {
+  const insert = async (name: string, rows: Record<string, unknown>[]) => {
+    const table = name.includes('.') ? name : `app.${name}`
     if (!rows.length) return
     const columns = Object.keys(rows[0]!).map((c) => client.escapeIdentifier(c)).join(', ')
     await client.query(
-      `INSERT INTO app.${table} (${columns}) SELECT ${columns} FROM json_populate_recordset(NULL::app.${table}, $1)`,
+      `INSERT INTO ${table} (${columns}) SELECT ${columns} FROM json_populate_recordset(NULL::${table}, $1)`,
       [JSON.stringify(rows)],
     )
   }
@@ -54,6 +121,9 @@ export async function seed(connectionString: string, subjectOf: (email: string) 
       id: org, slug: CORVERA.slug, name: CORVERA.name, time_zone: CORVERA.timezone, currency: CORVERA.currency,
       locale: CORVERA.locale, status: 'active', created_at: nowInstant(),
     }])
+    await insert('organization_modules', ['clinical', 'follow_ups'].map((module_key) => ({
+      organization_id: org, module_key, platform_allowed: true, org_enabled: true,
+    })))
     await insert('organization_branding', [{ organization_id: org, display_name: displayName, tagline, theme, assets: {} }])
     await insert('memberships', data.memberships.map((m) => ({
       id: uid(`miembro:${m.userId}`), organization_id: org, user_id: uid(m.userId), status: 'active', created_at: nowInstant(),
@@ -93,6 +163,8 @@ export async function seed(connectionString: string, subjectOf: (email: string) 
         ],
       )
     }
+    await insertClinical(insert, org, data)
+    await insertPhotos(insert, org, data, storage)
     await client.query('COMMIT')
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined)

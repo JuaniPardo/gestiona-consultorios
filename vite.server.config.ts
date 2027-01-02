@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   publicDir: false,
-  ssr: { noExternal: true, external: ['pg'] },
+  ssr: { noExternal: true, external: ['pg', 'sharp'] },
   build: {
     ssr: true,
     outDir: 'dist-server',

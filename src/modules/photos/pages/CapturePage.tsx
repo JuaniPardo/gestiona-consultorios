@@ -1,10 +1,11 @@
-import { Alert, Button, NativeSelect, Progress, Text, Title } from '@mantine/core'
+import { Alert, Button, FileButton, NativeSelect, Progress, Text, Title } from '@mantine/core'
 import { Camera, Check, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useOrganization } from '@/core/auth/SessionProvider'
 import { isApiError } from '@/core/http/client'
 import { newId } from '@/core/ids'
+import { IS_DEMO } from '@/core/mode'
 import { localDateOf, today } from '@/core/time'
 import clinical from '@/modules/clinical/components/clinical.module.css'
 import { Facts } from '@/modules/clinical/components/Facts'
@@ -15,7 +16,7 @@ import { DemoNotice } from '../components/DemoNotice'
 import classes from '../components/photos.module.css'
 import { CAPTURE_LOOK, paletteOf, renderIllustration } from '../domain/illustration'
 import { photoLabel, VIEW_LABELS, visitTitle, ZONE_LABELS } from '../domain/labels'
-import { useCaptureSession, useConfirmCapture, useUploadPhoto } from '../service'
+import { useCaptureSession, useConfirmCapture, useObjectUrl, useUploadPhoto } from '../service'
 import { PHOTO_VIEWS, PHOTO_ZONES, type CaptureBlockedDetails, type CaptureSession, type PhotoView, type PhotoZone } from '../types'
 
 /** Pantalla del celular durante la captura. Ligada a una sola paciente y una sola visita. */
@@ -38,7 +39,7 @@ function Capture({ linkId }: { linkId: string }) {
   }
   if (error && !session) return <ErrorState error={error} onRetry={() => void refetch()} />
   if (isApiError(error, 'permission_denied')) return <NoAccessState />
-  if (!session) return <LoadingState label="Abriendo la cámara simulada" />
+  if (!session) return <LoadingState label={IS_DEMO ? 'Abriendo la cámara simulada' : 'Abriendo la visita'} />
 
   const { link } = session
   if (link.replacedBy) {
@@ -109,23 +110,32 @@ function Shooting({ session, onExpired }: { session: CaptureSession; onExpired: 
   const upload = useUploadPhoto(link.id)
   const [zone, setZone] = useState<PhotoZone>('full_face')
   const [view, setView] = useState<PhotoView>('front')
-  const [shot, setShot] = useState<{ variant: number; key: string } | null>(null)
+  const [shot, setShot] = useState<{ variant: number; file?: File; key: string } | null>(null)
   const [saved, setSaved] = useState('')
   const [liveVariant] = useState(randomVariant)
 
   // Sin respuesta puede haberse guardado: repetir la toma dejaría dos.
   const uncertain = isApiError(upload.error, 'network')
-  const image = renderIllustration({ zone, view, ...CAPTURE_LOOK, palette: paletteOf(link.patientId), variant: shot?.variant ?? liveVariant })
+  const preview = useObjectUrl(shot?.file)
+  const image = IS_DEMO
+    ? `data:image/svg+xml,${encodeURIComponent(renderIllustration({ zone, view, ...CAPTURE_LOOK, palette: paletteOf(link.patientId), variant: shot?.variant ?? liveVariant }))}`
+    : preview
 
-  const take = () => {
+  const take = (file?: File) => {
     upload.reset()
     setSaved('')
-    setShot({ variant: randomVariant(), key: newId() })
+    setShot({ variant: randomVariant(), file, key: newId() })
   }
   const save = () => {
     if (!shot) return
     upload.mutate(
-      { input: { patientId: link.patientId, encounterId: link.encounterId, zone, view, variant: shot.variant }, idempotencyKey: shot.key },
+      {
+        input: {
+          patientId: link.patientId, encounterId: link.encounterId, zone, view,
+          ...(shot.file ? { file: shot.file } : { variant: shot.variant }),
+        },
+        idempotencyKey: shot.key,
+      },
       {
         onSuccess: (photo) => {
           setSaved(photoLabel(photo))
@@ -157,14 +167,13 @@ function Shooting({ session, onExpired }: { session: CaptureSession; onExpired: 
           data={PHOTO_VIEWS.map((value) => ({ value, label: VIEW_LABELS[value] }))}
         />
       </div>
-      <div className={classes.viewfinder} data-live={shot ? undefined : true}>
-        <span className={classes.frame}>
-          <img
-            src={`data:image/svg+xml,${encodeURIComponent(image)}`}
-            alt={shot ? `Toma sin guardar: ${photoLabel({ zone, view })}` : 'Cámara simulada'}
-          />
-        </span>
-      </div>
+      {image && (
+        <div className={classes.viewfinder} data-live={shot ? undefined : true}>
+          <span className={classes.frame}>
+            <img src={image} alt={shot ? `Toma sin guardar: ${photoLabel({ zone, view })}` : 'Cámara simulada'} />
+          </span>
+        </div>
+      )}
 
       {upload.isPending && (
         <div role="status">
@@ -200,10 +209,19 @@ function Shooting({ session, onExpired }: { session: CaptureSession; onExpired: 
             {upload.error ? 'Reintentar' : 'Guardar'}
           </Button>
         </div>
-      ) : (
-        <Button size="lg" leftSection={<Camera size={20} aria-hidden />} onClick={take}>
+      ) : IS_DEMO ? (
+        <Button size="lg" leftSection={<Camera size={20} aria-hidden />} onClick={() => take()}>
           Sacar foto
         </Button>
+      ) : (
+        // Abre la cámara del celular. Pedir JPG hace que el iPhone convierta su formato propio.
+        <FileButton accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(file) => file && take(file)}>
+          {(props) => (
+            <Button {...props} size="lg" leftSection={<Camera size={20} aria-hidden />}>
+              Sacar foto
+            </Button>
+          )}
+        </FileButton>
       )}
 
       <Text c="dimmed">

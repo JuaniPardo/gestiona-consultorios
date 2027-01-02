@@ -8,6 +8,7 @@ import { patientName } from '@/modules/patients/types'
 import type { Access } from './access'
 import { isUuid } from './db'
 import { audit, diff } from './http'
+import { getPatient } from './patients'
 
 interface AppointmentRow {
   id: string
@@ -283,6 +284,14 @@ export async function insertAppointment(access: Access, a: NewAppointment): Prom
   await audit(access, 'appointments.create', { type: 'appointment', id: saved.id }, diff({} as Appointment, saved, AUDITED))
   await emit(access, 'AppointmentCreated', saved)
   return saved.id
+}
+
+/** Comprueba todo lo necesario para reservar y guarda el turno. */
+export async function bookAppointment(access: Access, a: NewAppointment, acceptWarnings: boolean): Promise<string> {
+  if (a.patientId) await getPatient(access, a.patientId)
+  await assertService(access, a.serviceId)
+  assertAccepted([...(await assertFree(access, a)), ...(await samePatientWarnings(access, a))], acceptWarnings)
+  return insertAppointment(access, a)
 }
 
 /** Guarda un turno retenido con `lockAppointment`. Versión y fechas las pone la base. */

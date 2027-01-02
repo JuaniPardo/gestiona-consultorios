@@ -1,3 +1,4 @@
+import { createStorage } from './storage'
 import { localSubject } from './auth/local'
 import { migrate, setGatewayPassword } from './migrate'
 import { createSupabaseAccounts, seed } from './seed'
@@ -11,6 +12,9 @@ const need = (name: string): string => {
 /** Tareas de base de datos. Usan la conexión de quien migra, no la de la API. */
 async function main(command: string | undefined) {
   const admin = need('ADMIN_DATABASE_URL')
+  // Sin estas variables, los ejemplos se cargan sin fotos.
+  const { STORAGE_ENDPOINT, STORAGE_BUCKET, STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY } = process.env
+  const storage = createStorage({ STORAGE_ENDPOINT, STORAGE_BUCKET, STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY })
   if (command === 'migrate') {
     const applied = await migrate(admin)
     console.log(applied.length ? `Aplicadas: ${applied.join(', ')}` : 'La base ya estaba al día')
@@ -21,11 +25,11 @@ async function main(command: string | undefined) {
   } else if (command === 'seed') {
     if (process.env.AUTH_PROVIDER === 'supabase') {
       const ids = await createSupabaseAccounts(need('AUTH_URL'), need('AUTH_SECRET_KEY'), need('SEED_PASSWORD'))
-      await seed(admin, (email) => ids.get(email)!)
+      await seed(admin, (email) => ids.get(email)!, storage)
     } else {
-      await seed(admin, localSubject)
+      await seed(admin, localSubject, storage)
     }
-    console.log('Datos ficticios cargados')
+    console.log(`Datos ficticios cargados${storage ? '' : ', sin fotos: faltan las variables STORAGE_*'}`)
   } else {
     throw new Error('Uso: cli.js migrate | seed')
   }

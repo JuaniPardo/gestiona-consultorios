@@ -7,10 +7,13 @@ import type { IdentityProvider } from './auth/provider'
 import { authorize, type Access } from './access'
 import type { Config } from './config'
 import { isUuid, transaction, type Pool } from './db'
+import type { Storage } from './storage'
 
 export interface Deps {
   pool: Pool
   identity: IdentityProvider
+  /** Sin configurar, todo funciona menos las fotos. */
+  storage?: Storage
   config: Pick<Config, 'NODE_ENV' | 'CLIENT_IP_HEADER' | 'STATIC_DIR'>
 }
 
@@ -53,7 +56,7 @@ export async function parseBody<T extends z.ZodType>(c: Ctx, schema: T): Promise
 }
 
 /** Lo que cambia entre un intento y su reintento sin que cambie el pedido. */
-const ATTEMPT_FIELDS = new Set(['acceptWarnings', 'acceptDuplicates'])
+const ATTEMPT_FIELDS = new Set(['acceptWarnings', 'acceptDuplicates', 'baseRevision'])
 
 /**
  * Repetir un alta con la misma clave devuelve lo ya guardado. Dos pedidos simultáneos con la
