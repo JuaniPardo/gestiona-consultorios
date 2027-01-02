@@ -7,6 +7,7 @@ export type Permission =
   | 'appointments.reconcile'
   | 'patients.read'
   | 'patients.write'
+  | 'patient_avatars.write'
   | 'contact.manage'
   | 'follow_ups.coordinate'
   | 'clinical_records.read'
@@ -34,9 +35,10 @@ const SCHEDULING: Permission[] = [
 
 /** Matriz fija de la sección 13 de la guía. Denegar por defecto. */
 const ROLE_PERMISSIONS: Record<OrganizationRole, Permission[]> = {
-  OWNER: [...SCHEDULING, 'team.manage', 'branding.manage', 'connections.manage', 'payments.create', 'finances.read'],
+  // La foto de perfil la ve todo el equipo, pero recepción no la cambia.
+  OWNER: [...SCHEDULING, 'patient_avatars.write', 'team.manage', 'branding.manage', 'connections.manage', 'payments.create', 'finances.read'],
   DOCTOR: [
-    ...SCHEDULING, 'clinical_records.read', 'clinical_records.write',
+    ...SCHEDULING, 'patient_avatars.write', 'clinical_records.read', 'clinical_records.write',
     'clinical_photos.read', 'clinical_photos.write', 'image_consents.manage',
   ],
   RECEPTIONIST: SCHEDULING,

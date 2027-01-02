@@ -18,10 +18,12 @@ CREATE TABLE patient_avatars (
 );
 
 ALTER TABLE patient_avatars ENABLE ROW LEVEL SECURITY;
--- Igual que patients: cualquier integrante activo; la matriz fina la aplica la API.
-CREATE POLICY org_member ON patient_avatars TO app_api
-  USING (organization_id = (SELECT active_org_id()))
-  WITH CHECK (organization_id = (SELECT active_org_id()));
+-- La ve cualquier integrante activo; la cambian titulares y médicos. Recepción no, aunque la API se equivoque.
+CREATE POLICY org_read ON patient_avatars FOR SELECT TO app_api
+  USING (organization_id = (SELECT active_org_id()));
+CREATE POLICY owner_or_doctor_write ON patient_avatars TO app_api
+  USING (organization_id = (SELECT active_org_id()) AND ((SELECT has_role('OWNER')) OR (SELECT has_role('DOCTOR'))))
+  WITH CHECK (organization_id = (SELECT active_org_id()) AND ((SELECT has_role('OWNER')) OR (SELECT has_role('DOCTOR'))));
 GRANT SELECT, INSERT, UPDATE, DELETE ON patient_avatars TO app_api;
 
 RESET ROLE;

@@ -53,7 +53,7 @@ function PatientRecord({ patientId }: { patientId: string }) {
         <ActionIcon aria-label="Volver" onClick={goBack}>
           <ArrowLeft size={22} />
         </ActionIcon>
-        {can('patients.write') ? (
+        {can('patient_avatars.write') ? (
           <UnstyledButton className={classes.avatar} aria-label="Foto de perfil" title="Foto de perfil" onClick={() => setEditing(true)}>
             <PatientAvatar patient={patient} size={48} />
           </UnstyledButton>
@@ -91,7 +91,7 @@ function PatientRecord({ patientId }: { patientId: string }) {
       )}
 
       <Sheet opened={editing} onClose={() => setEditing(false)} title="Editar datos">
-        <PatientPhotoField patient={patient} />
+        {can('patient_avatars.write') && <PatientPhotoField patient={patient} />}
         <PatientForm patient={patient} onDone={() => setEditing(false)} onCancel={() => setEditing(false)} />
       </Sheet>
     </>

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { addPatient, admin, app, as, at, call, createOrganization, createUser, newKey, takePhoto, visit, type Member, type TestOrganization } from './harness'
+import { addPatient, admin, app, as, at, call, createOrganization, createUser, jpeg, newKey, takePhoto, visit, type Member, type TestOrganization } from './harness'
 
 let corvera: TestOrganization
 let aurora: TestOrganization
@@ -251,6 +251,33 @@ describe('acceso denegado', () => {
     await admin.query("UPDATE users SET status = 'suspended' WHERE id = $1", [persona.userId])
     expect(await status()).toBe(401)
   })
+})
+
+it('recepción ve la foto de perfil, pero no la pone, cambia ni quita, ni por la base', async () => {
+  const path = corvera.path(`/patients/${paciente.id}/avatar`)
+  const image = (await jpeg(320)).toString('base64')
+  // También la titular sin rol médico.
+  const saved = await call('PUT', path, { token: administradora.token, body: { image } })
+  const { avatarId } = saved.body
+  expect(saved.status).toBe(200)
+  for (const operation of [['PUT', path, { image }], ['DELETE', path]] as [string, string, unknown?][]) {
+    expect((await attempt(recepcion.token, operation)).status).toBe(403)
+  }
+  const seen = await call('GET', corvera.path(`/patient-avatars?ids=${avatarId}`), { token: recepcion.token })
+  expect(seen.body).toHaveLength(1)
+
+  const client = await admin.connect()
+  try {
+    await client.query('BEGIN; SET LOCAL ROLE app_api')
+    await client.query("SELECT set_config('app.user_id', $1, true), set_config('app.organization_id', $2, true)", [recepcion.userId, corvera.id])
+    expect((await client.query('SELECT 1 FROM patient_avatars')).rowCount).toBe(1)
+    expect((await client.query("UPDATE patient_avatars SET image = 'x'")).rowCount).toBe(0)
+    expect((await client.query('DELETE FROM patient_avatars')).rowCount).toBe(0)
+    await expect(client.query("INSERT INTO patient_avatars (organization_id, patient_id, image) VALUES ($1, $2, 'x')", [corvera.id, paciente.id])).rejects.toMatchObject({ code: '42501' })
+  } finally {
+    await client.query('ROLLBACK')
+    client.release()
+  }
 })
 
 describe('datos de otra institución', () => {

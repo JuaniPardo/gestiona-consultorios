@@ -37,7 +37,7 @@ export function PatientPhotoField({ patient }: { patient: Patient }) {
           </Text>
         ) : (
           <Text size="sm" c="dimmed">
-            {IS_DEMO ? 'La demo es pública: pone una ilustración, no una foto.' : 'Opcional. La ve todo el equipo. No uses fotos clínicas.'}
+            {IS_DEMO ? 'La demo es pública: pone una ilustración, no una foto.' : 'Opcional. La ve todo el equipo, también recepción. No uses fotos clínicas.'}
           </Text>
         )}
       </Stack>

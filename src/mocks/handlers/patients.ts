@@ -40,7 +40,7 @@ export const patientHandlers = [
 
   http.put('*/api/v1/organizations/:orgId/patients/:id/avatar', ({ request, params }) =>
     respondWrite(async () => {
-      const { organization } = await authorize(request, params.orgId, 'patients.write')
+      const { organization } = await authorize(request, params.orgId, 'patient_avatars.write')
       return exclusive(() =>
         saveAvatar(organization.id, String(params.id), ({ id, avatarId }) =>
           exampleAvatar(id, avatarId ? Number(avatarId.split('-')[2]) + 1 : 0)),
@@ -50,7 +50,7 @@ export const patientHandlers = [
 
   http.delete('*/api/v1/organizations/:orgId/patients/:id/avatar', ({ request, params }) =>
     respondWrite(async () => {
-      const { organization } = await authorize(request, params.orgId, 'patients.write')
+      const { organization } = await authorize(request, params.orgId, 'patient_avatars.write')
       return exclusive(() => saveAvatar(organization.id, String(params.id), () => undefined))
     }),
   ),

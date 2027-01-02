@@ -39,7 +39,7 @@ export function SlotPicker({ value, onChange, professionalId, excludeAppointment
   const { organization } = useOrganization()
   const tz = organization.timezone
   const base = today(tz)
-  const { data, error, isFetching } = useAvailability({
+  const { data, error, isFetching, isPlaceholderData } = useAvailability({
     from: value.date, days: 1, durationMin: value.durationMin, professionalId, excludeAppointmentId,
   })
   const quickDates = Array.from({ length: 7 }, (_, i) => addDays(base, i))
@@ -81,7 +81,11 @@ export function SlotPicker({ value, onChange, professionalId, excludeAppointment
           {data?.slots.map((slot) => {
             const time = localTimeOf(slot.start, tz)
             return (
-              <Chip key={slot.start} selected={time === value.time} detail={slotHint(slot)} onClick={() => onChange({ ...value, time })}>
+              // Mientras llegan los del día elegido se ven los anteriores, para no mover la pantalla, pero no se pueden tocar.
+              <Chip
+                key={slot.start} selected={time === value.time} detail={slotHint(slot)} disabled={isPlaceholderData}
+                onClick={() => onChange({ ...value, time })}
+              >
                 {time}
               </Chip>
             )

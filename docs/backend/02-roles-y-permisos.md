@@ -11,7 +11,8 @@ La titular de Corvera acumula `OWNER` y `DOCTOR`. Un titular sin `DOCTOR` no ve 
 | `appointments.write` | Reservar, mover, cancelar, confirmar, registrar llegada, ausencia y seña | Sí | Sí | Sí |
 | `appointments.reconcile` | Completar turnos, deshacer, clasificar eventos y editar abreviaturas | Sí | Sí | Sí |
 | `patients.read` | Buscar y ver la ficha administrativa, también la foto de perfil | Sí | Sí | Sí |
-| `patients.write` | Alta y edición administrativa, también la foto de perfil | Sí | Sí | Sí |
+| `patients.write` | Alta y edición administrativa | Sí | Sí | Sí |
+| `patient_avatars.write` | Agregar, cambiar o quitar la foto de perfil | Sí | Sí | — |
 | `contact.manage` | Registrar contacto y coordinar recordatorios | Sí | Sí | Sí |
 
 La seña y su monto son datos de la agenda. No habilitan a registrar cobros ni a ver finanzas, que siguen siendo permisos

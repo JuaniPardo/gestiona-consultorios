@@ -758,7 +758,7 @@ paths:
         - Pacientes
       operationId: setPatientAvatar
       summary: Poner o cambiar la foto de perfil
-      description: "Permiso: patients.write. Dato administrativo, separado de las fotos clínicas. Se guarda solo una
+      description: "Permiso: patient_avatars.write. Dato administrativo, separado de las fotos clínicas. Se guarda solo una
         miniatura de 160 × 160, sin datos del teléfono, y reemplaza a la anterior. No cambia la versión de la ficha."
       requestBody:
         required: true
@@ -793,7 +793,7 @@ paths:
         - Pacientes
       operationId: removePatientAvatar
       summary: Quitar la foto de perfil
-      description: "Permiso: patients.write. La imagen se borra."
+      description: "Permiso: patient_avatars.write. La imagen se borra."
       responses:
         "200":
           description: Correcto

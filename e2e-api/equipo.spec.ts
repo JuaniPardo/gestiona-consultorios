@@ -156,14 +156,14 @@ test('contraseña incorrecta, ingreso vencido que se renueva solo y salida', asy
   await expect(page.getByRole('heading', { name: 'Ingresar' })).toBeVisible()
 })
 
-test('recepción pone la foto de perfil y aparece en el buscador de otra persona', async ({ browser }) => {
-  const phone = await open(browser, iphone, 'sofia@corvera.test')
+test('la médica pone la foto de perfil y recepción la ve, sin poder cambiarla', async ({ browser }) => {
+  const phone = await open(browser, iphone, 'patricia@corvera.test')
   await openStory(phone)
   await phone.getByRole('button', { name: 'Foto de perfil' }).click()
   await sheet(phone).locator('input[type=file]').setInputFiles({ name: 'perfil.jpg', mimeType: 'image/jpeg', buffer: await drawing(phone) })
   await expect(sheet(phone).getByRole('button', { name: 'Cambiar foto' })).toBeVisible()
 
-  const desk = await open(browser, macbook, 'patricia@corvera.test')
+  const desk = await open(browser, macbook, 'sofia@corvera.test')
   const asked: string[] = []
   desk.on('request', (r) => r.url().includes('/patient-avatars') && asked.push(r.url()))
   await nav(desk).getByRole('link', { name: 'Pacientes' }).click()
@@ -175,6 +175,11 @@ test('recepción pone la foto de perfil y aparece en el buscador de otra persona
   await desk.getByLabel('Buscar pacientes').fill('maria fer')
   await expect(photo).toBeVisible()
   expect(asked.length).toBe(before)
+
+  await desk.getByRole('link', { name: /María Fernández/ }).click()
+  await desk.getByRole('button', { name: 'Editar datos' }).click()
+  await expect(sheet(desk).getByLabel('Nombre', { exact: true })).toBeVisible()
+  await expect(desk.getByRole('button', { name: /foto/i })).toHaveCount(0)
 
   await sheet(phone).getByRole('button', { name: 'Quitar' }).click()
   await expect(sheet(phone).getByRole('button', { name: 'Agregar foto' })).toBeVisible()

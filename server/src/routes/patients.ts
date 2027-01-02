@@ -51,10 +51,10 @@ export function patientRoutes(deps: Deps) {
   routes.get('/patient-avatars', org('patients.read', (access, c) =>
     loadAvatars(access, (c.req.query('ids') ?? '').split(',').slice(0, MAX_AVATARS))))
 
-  routes.put('/patients/:id/avatar', org('patients.write', async (access, c) =>
+  routes.put('/patients/:id/avatar', org('patient_avatars.write', async (access, c) =>
     setAvatar(access, c.req.param('id') ?? '', (await parseBody(c, avatarInputSchema)).image)))
 
-  routes.delete('/patients/:id/avatar', org('patients.write', (access, c) => removeAvatar(access, c.req.param('id') ?? '')))
+  routes.delete('/patients/:id/avatar', org('patient_avatars.write', (access, c) => removeAvatar(access, c.req.param('id') ?? '')))
 
   return routes
 }
