@@ -141,7 +141,8 @@ paths:
       description: >-
         Permiso appointments.write. Cambiar el horario conserva paciente y servicio; si estaba
         confirmado, needsReconfirmation pasa a true. La seña se conserva y no cambia la confirmación;
-        enviarla en un bloqueo responde 422.
+        enviarla en un bloqueo responde 422. Un monto sin seña también responde 422. Volver a pending
+        borra el monto. Corregir solo el monto no cambia depositRecordedAt.
       parameters: [{ $ref: '#/components/parameters/IfMatch' }]
       requestBody:
         required: true
@@ -541,11 +542,12 @@ components:
           type: array
           items:
             type: object
-            required: [id, name, timeZone, locale, roles, permissions, modules]
+            required: [id, name, timeZone, currency, locale, roles, permissions, modules]
             properties:
               id: { type: string, format: uuid }
               name: { type: string }
               timeZone: { type: string, examples: [America/La_Paz] }
+              currency: { type: string, examples: [BOB] }
               locale: { type: string, examples: [es-BO] }
               professionalId: { type: [string, 'null'], format: uuid }
               roles: { type: array, items: { type: string, enum: [OWNER, DOCTOR, RECEPTIONIST] } }
@@ -602,7 +604,7 @@ components:
       required:
         [id, number, version, kind, professional, startsAt, endsAt, originalText, adminNote, patient,
          service, completeness, confirmation, needsReconfirmation, deposit,
-         depositRecordedAt, attendance, sync, origin, overlapReview]
+         depositRecordedAt, depositAmountCents, attendance, sync, origin, overlapReview]
       properties:
         id: { type: string, format: uuid }
         number: { type: integer }
@@ -629,6 +631,9 @@ components:
           type: [string, 'null']
           format: date-time
           description: Cuándo se marcó como señado. Lo pone el servidor; null si no hay seña.
+        depositAmountCents:
+          type: [integer, 'null']
+          description: En centavos de la moneda de la organización; null si no se anotó.
         attendance: { $ref: '#/components/schemas/AttendanceStatus' }
         sync: { $ref: '#/components/schemas/SyncStatus' }
         origin: { type: string, enum: [app, google] }
@@ -649,6 +654,7 @@ components:
         patientId: { type: string, format: uuid }
         serviceId: { type: string, format: uuid }
         deposit: { $ref: '#/components/schemas/DepositStatus', description: Por defecto pending. No se admite en bloqueos. }
+        depositAmountCents: { type: integer, minimum: 1, maximum: 2147483647, description: Solo con deposit received. }
         acknowledgedWarnings: { type: array, items: { type: string } }
 
     AppointmentChanges:
@@ -662,6 +668,7 @@ components:
         endsAt: { type: string, format: date-time }
         adminNote: { type: [string, 'null'], maxLength: 1000 }
         deposit: { $ref: '#/components/schemas/DepositStatus' }
+        depositAmountCents: { type: [integer, 'null'], minimum: 1, maximum: 2147483647, description: Solo con deposit received. Null borra el monto. }
         acknowledgedWarnings: { type: array, items: { type: string } }
 
     Completion:

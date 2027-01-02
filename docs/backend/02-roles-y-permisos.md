@@ -8,7 +8,7 @@ La titular de Corvera acumula `OWNER` y `DOCTOR`. Un titular sin `DOCTOR` no ve 
 | Permiso | Permite | Titular | Médico | Recepción |
 |---|---|:-:|:-:|:-:|
 | `appointments.read` | Ver agenda y disponibilidad | Sí | Sí | Sí |
-| `appointments.write` | Crear, mover, bloquear, cancelar y registrar la seña | Sí | Sí | Sí |
+| `appointments.write` | Crear, mover, bloquear, cancelar y registrar la seña y su monto | Sí | Sí | Sí |
 | `appointments.reconcile` | Completar turnos y deshacer | Sí | Sí | Sí |
 | `appointments.confirm` | Registrar la confirmación | Sí | Sí | Sí |
 | `appointments.arrival` | Llegada, consulta y ausencia | Sí | Sí | Sí |
@@ -16,7 +16,7 @@ La titular de Corvera acumula `OWNER` y `DOCTOR`. Un titular sin `DOCTOR` no ve 
 | `patients.write` | Alta y edición administrativa | Sí | Sí | Sí |
 | `reminders.manage` | Coordinar recordatorios | Sí | Sí | Sí |
 
-Marcar la seña es un dato de la agenda. No habilita a registrar cobros ni a ver finanzas, que siguen siendo permisos
+La seña y su monto son datos de la agenda. No habilitan a registrar cobros ni a ver finanzas, que siguen siendo permisos
 aparte del módulo futuro.
 
 ## Administración

@@ -64,12 +64,13 @@ se calcula; completar o señar un turno nunca lo confirma.
 **Reservas de Google encimadas.** Rechazarlas perdería información y aceptarlas habilitaría dobles reservas. Se
 guardan con `overlap_review` y quedan pendientes de resolver. Solo la importación puede poner esa marca.
 
-**Seña.** El consultorio reserva con seña, así que cada turno registra «Sin seña» o «Señado», cuándo se marcó y quién
-lo hizo. «Sin seña» es el valor inicial, también para lo importado de Google: significa que nadie la registró. La seña
+**Seña.** El consultorio reserva con seña, así que cada turno registra «Sin seña» o «Señado», cuándo se marcó, quién
+lo hizo y el monto. El monto es opcional, para no frenar la reserva, y se guarda en centavos de la moneda de la
+organización. No puede haber monto sin seña; volver a «Sin seña» lo borra y el cambio queda en la auditoría. «Sin seña» es el valor inicial, también para lo importado de Google: significa que nadie la registró. La seña
 se conserva al mover, completar, cambiar la paciente o cancelar, y se puede corregir. No se deduce del texto ni se
 envía a Google.
 
-**Propuesto, sin confirmar:** monto, medio de pago, devolución, y qué pasa con una reserva que no se seña (por
+**Propuesto, sin confirmar:** medio de pago, devolución, y qué pasa con una reserva que no se seña (por
 ejemplo, un plazo para liberar el horario). El diseño de hoy no lo incluye ni bloquea nada por falta de seña.
 
 **Profesional provisorio.** La reserva rápida toma a la profesional del calendario o de la pantalla abierta. Se
@@ -124,6 +125,6 @@ Está en [04-propuesto-sin-validar.sql](sql/04-propuesto-sin-validar.sql), apart
 
 ## Cómo probarlo
 
-`sql/probar.sh` crea una base temporal, aplica los archivos, ejecuta 56 comprobaciones y la borra. Requiere un
+`sql/probar.sh` crea una base temporal, aplica los archivos, ejecuta 58 comprobaciones y la borra. Requiere un
 PostgreSQL 16 **local de prueba** con `psql` y un superusuario. Se ejecutó completo en PostgreSQL 16; falta repetirlo
 en el proveedor elegido y probar pedidos simultáneos y volumen.

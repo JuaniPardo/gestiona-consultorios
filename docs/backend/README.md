@@ -45,6 +45,6 @@ usarlo con turnos reales.
 | Cuánta información se acepta perder ante una falla | Juan | Hasta 1 hora, con copia propia cada hora |
 | Acceso clínico entre profesionales | Médica titular | Cada una ve a quienes atiende; compartir exige un motivo y queda registrado |
 | Perfil «Ampliado» de Google | Juan | No incluirlo: muestra tratamiento y teléfono. Se puede agregar después |
-| Seña: monto, medio de pago, devolución y plazo para señar | Juan | Por ahora solo se registra si se señó |
+| Seña: medio de pago, devolución y plazo para señar | Juan | Por ahora se registra si se señó y el monto |
 | Agregados clínicos (`04`) | Médica titular | Revisarlos con ella antes de la entrega B |
 | Conservación y tratamiento de datos de salud | Asesoría local | Ver [requisitos por confirmar](04-backend-y-alojamiento.md#requisitos-locales-por-confirmar) |

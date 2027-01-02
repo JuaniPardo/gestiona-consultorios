@@ -36,7 +36,7 @@ CREATE TYPE completeness        AS ENUM ('basic', 'identified', 'complete');
 CREATE TYPE confirmation_status AS ENUM ('not_requested', 'pending', 'confirmed', 'declined');
 CREATE TYPE attendance_status   AS ENUM
   ('scheduled', 'waiting', 'in_consultation', 'attended', 'no_show', 'cancelled');
--- «Sin seña» y «Señado». No dice nada sobre monto ni medio de pago.
+-- «Sin seña» y «Señado».
 CREATE TYPE deposit_status      AS ENUM ('pending', 'received');
 CREATE TYPE contact_permission  AS ENUM ('unknown', 'granted', 'denied');
 
@@ -309,6 +309,7 @@ CREATE TABLE appointments (
   deposit         deposit_status NOT NULL DEFAULT 'pending',
   deposit_recorded_at timestamptz,              -- cuándo se marcó como señado
   deposit_recorded_by uuid REFERENCES users,
+  deposit_amount_cents integer CHECK (deposit_amount_cents > 0),  -- moneda de la organización
   origin          booking_origin NOT NULL DEFAULT 'app',
   -- Solo para reservas importadas que llegan encimadas: se guardan y quedan en revisión.
   overlap_review  boolean NOT NULL DEFAULT false,
@@ -333,6 +334,9 @@ CREATE TABLE appointments (
     (confirmation <> 'confirmed' OR confirmed_schedule_version IS NOT NULL),
   CONSTRAINT deposit_has_record CHECK
     ((deposit = 'received') = (deposit_recorded_at IS NOT NULL)),
+  -- Se puede señar sin anotar el monto, pero no anotar un monto sin seña.
+  CONSTRAINT amount_needs_deposit CHECK
+    (deposit_amount_cents IS NULL OR deposit = 'received'),
   CONSTRAINT no_double_booking EXCLUDE USING gist (
     organization_id WITH =, professional_id WITH =,
     tstzrange(starts_at, ends_at, '[)') WITH &&)
