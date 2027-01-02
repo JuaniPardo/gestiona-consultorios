@@ -17,6 +17,7 @@
     "test:api": "vitest run --config vite.server.config.ts",
     "db:migrate": "node dist-server/cli.js migrate",
     "db:seed": "node dist-server/cli.js seed",
+    "db:seed-photos": "node dist-server/cli.js seed-photos",
     "storage:local": "npx --yes wrangler@4.177.0 dev --config server/r2-local/wrangler.jsonc --port 9000",
     "start:api": "node dist-server/index.js"
   },

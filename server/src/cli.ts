@@ -1,7 +1,7 @@
 import { createStorage } from './storage'
 import { localSubject } from './auth/local'
 import { migrate, setGatewayPassword } from './migrate'
-import { addHistory, createSupabaseAccounts, hasOrganizations, seed } from './seed'
+import { addHistory, addPhotos, createSupabaseAccounts, hasOrganizations, seed } from './seed'
 
 const need = (name: string): string => {
   const value = process.env[name]
@@ -37,8 +37,12 @@ async function main(command: string | undefined) {
       await seed(admin, localSubject, storage)
     }
     console.log(`Datos ficticios cargados${storage ? '' : ', sin fotos: faltan las variables STORAGE_*'}`)
+  } else if (command === 'seed-photos') {
+    if (!storage) throw new Error('Faltan las variables STORAGE_*')
+    const added = await addPhotos(admin, storage)
+    console.log(added ? `Se sumaron ${added} fotos de ejemplo` : 'Las fotos de ejemplo ya estaban: no se cambió nada')
   } else {
-    throw new Error('Uso: cli.js migrate | seed')
+    throw new Error('Uso: cli.js migrate | seed | seed-photos')
   }
 }
 

@@ -93,15 +93,20 @@ async function insertClinical(insert: Insert, org: string, data: SeedData & Clin
   await insert('clinical.follow_up_reasons', data.followUps.map((f) => ({ ...owner(f), follow_up_id: uid(f.id), reason: f.reason })))
 }
 
-/** Los mismos dibujos de la demo, como imagen. Ninguna es la foto de una persona. */
 async function insertPhotos(insert: Insert, org: string, data: SeedData & ClinicalSeed, storage: Storage | undefined) {
-  const { photos, photoFiles, imageDecisions } = buildPhotoSeed(data)
+  const { imageDecisions, ...images } = buildPhotoSeed(data)
   const owner = (row: { patientId: string }) => ({ organization_id: org, patient_id: uid(row.patientId) })
   await insert('clinical.image_use_decisions', imageDecisions.map((d) => ({
     id: uid(d.id), ...owner(d), use: d.use, decision: d.decision, scope: 'all', includes_future: true, evidence: d.evidence,
     recorded_by: uid(d.recordedBy), recorded_at: d.recordedAt,
   })))
-  if (!storage) return
+  if (storage) await insertImages(insert, org, images, storage)
+}
+
+/** Los mismos dibujos de la demo, como imagen. Ninguna es la foto de una persona. */
+async function insertImages(
+  insert: Insert, org: string, { photos, photoFiles }: Pick<ReturnType<typeof buildPhotoSeed>, 'photos' | 'photoFiles'>, storage: Storage,
+) {
   const rows = await Promise.all(photos.map(async (photo) => {
     const drawing = photoFiles.find((f) => f.photoId === photo.id)!
     const [original, thumbnail] = await Promise.all([drawing.original, drawing.thumbnail].map((svg) => sharp(Buffer.from(svg)).jpeg().toBuffer()))
@@ -109,7 +114,7 @@ async function insertPhotos(insert: Insert, org: string, data: SeedData & Clinic
     await storage.put(`${folder}/original`, original!, 'image/jpeg')
     await storage.put(`${folder}/miniatura`, thumbnail!, 'image/jpeg')
     return {
-      id: uid(photo.id), ...owner(photo), encounter_id: uid(photo.encounterId), zone: photo.zone, view: photo.view, taken_at: photo.takenAt,
+      id: uid(photo.id), organization_id: org, patient_id: uid(photo.patientId), encounter_id: uid(photo.encounterId), zone: photo.zone, view: photo.view, taken_at: photo.takenAt,
       content_type: 'image/jpeg', byte_size: original!.length, sha256: `\\x${createHash('sha256').update(original!).digest('hex')}`,
       uploaded_by: uid(photo.takenBy),
     }
@@ -219,6 +224,36 @@ export async function addHistory(connectionString: string, storage?: Storage): P
     await insertPhotos(insert, org, data, storage)
     await client.query('COMMIT')
     return true
+  } finally {
+    await client.query('ROLLBACK').catch(() => undefined)
+    await client.end()
+  }
+}
+
+/**
+ * Suma las fotos de ejemplo a una base que se cargó sin almacenamiento. Devuelve cuántas agregó: saltea
+ * las que ya están, también las anuladas, y las de una visita que no existe. No toca nada más.
+ */
+export async function addPhotos(connectionString: string, storage: Storage): Promise<number> {
+  const client = new pg.Client({ connectionString })
+  await client.connect()
+  const org = uid(CORVERA.id)
+  try {
+    await client.query('BEGIN; SET LOCAL ROLE app_owner; SET LOCAL search_path = app, extensions')
+    const { rows } = await client.query<{ created_at: Date }>('SELECT created_at FROM organizations WHERE id = $1 FOR UPDATE', [org])
+    if (!rows[0]) throw new Error('Esta base no es la de ejemplo: no se cargó ninguna foto.')
+    // Con la fecha de la primera carga, cada foto queda con la de su visita.
+    const then = rows[0].created_at.toISOString()
+    const day = localDateOf(then, CORVERA.timezone)
+    const { photos, photoFiles } = buildPhotoSeed(addClinicalData(buildSeed(day, then), day, then))
+    const idsOf = async (table: string) =>
+      new Set((await client.query<{ id: string }>(`SELECT id FROM ${table} WHERE organization_id = $1`, [org])).rows.map((r) => r.id))
+    const visits = await idsOf('clinical.encounters')
+    const saved = await idsOf('clinical.photos')
+    const missing = photos.filter((p) => visits.has(uid(p.encounterId)) && !saved.has(uid(p.id)))
+    await insertImages(insertInto(client), org, { photos: missing, photoFiles }, storage)
+    await client.query('COMMIT')
+    return missing.length
   } finally {
     await client.query('ROLLBACK').catch(() => undefined)
     await client.end()

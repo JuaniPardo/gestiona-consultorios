@@ -87,11 +87,12 @@ for intento in 1 2 3 4 5 6; do
 done
 
 paso 'Publicar (tarda unos minutos)'
+# «update» y no «set»: conserva lo que haya agregado scripts/activar-fotos.sh.
 # Una sola instancia: el límite de intentos de ingreso se cuenta en memoria y el gasto queda acotado.
 gcloud run deploy "$SERVICIO" --source . --region "$REGION" --service-account "$correo" --allow-unauthenticated \
   --min-instances 0 --max-instances 1 --memory 512Mi --quiet \
-  --set-secrets "DATABASE_URL=${SECRETO}:latest" \
-  --set-env-vars "AUTH_PROVIDER=supabase,AUTH_URL=${AUTH},AUTH_API_KEY=${publicable},CLIENT_IP_HEADER=x-forwarded-for"
+  --update-secrets "DATABASE_URL=${SECRETO}:latest" \
+  --update-env-vars "AUTH_PROVIDER=supabase,AUTH_URL=${AUTH},AUTH_API_KEY=${publicable},CLIENT_IP_HEADER=x-forwarded-for"
 
 URL=$(gcloud run services describe "$SERVICIO" --region "$REGION" --format='value(status.url)')
 paso 'Comprobar'
