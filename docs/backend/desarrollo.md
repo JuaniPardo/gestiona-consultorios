@@ -114,7 +114,9 @@ git clone https://github.com/JuaniPardo/gestiona-consultorios.git && bash gestio
   clave secreta de Supabase no se guardan.
 - La app corre con una cuenta de servicio que solo puede leer ese secreto, y con una sola instancia como máximo.
 - La conexión a la base comprueba el certificado de Supabase (`server/certs`). Es público y vence el 26 de abril de 2031.
-- Se puede repetir para publicar una versión nueva: aplica las migraciones que falten y no toca los datos.
+- Se puede repetir para publicar una versión nueva: aplica las migraciones que falten y no toca los datos. Si la base se cargó
+  antes de que existiera la historia, suma los ejemplos de historia y pendientes y enciende esos módulos.
+- Todavía no configura R2: sin las variables `STORAGE_*`, las fotos avisan que no están disponibles y el resto funciona.
 - La dirección es pública, con ingreso. **Solo datos ficticios.**
 
 ## Falta antes de usarla con datos reales

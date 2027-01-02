@@ -1,7 +1,7 @@
 import { createStorage } from './storage'
 import { localSubject } from './auth/local'
 import { migrate, setGatewayPassword } from './migrate'
-import { createSupabaseAccounts, hasOrganizations, seed } from './seed'
+import { addHistory, createSupabaseAccounts, hasOrganizations, seed } from './seed'
 
 const need = (name: string): string => {
   const value = process.env[name]
@@ -24,7 +24,10 @@ async function main(command: string | undefined) {
     }
   } else if (command === 'seed') {
     if (await hasOrganizations(admin)) {
-      console.log('La base ya tiene instituciones: no se cargó ni se cambió nada')
+      const added = await addHistory(admin, storage)
+      console.log(added
+        ? 'Se sumaron historia y pendientes a los datos de ejemplo, sin tocar lo que ya había'
+        : 'La base ya tiene instituciones: no se cargó ni se cambió nada')
       return
     }
     if (process.env.AUTH_PROVIDER === 'supabase') {
