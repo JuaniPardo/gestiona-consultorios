@@ -4,6 +4,8 @@ const PORT = process.env.PORT ?? '8787'
 /** La misma API y la misma base, con un Supabase falso que ofrece el ingreso con Google. */
 const GOOGLE_PORT = 8788
 const FAKE_PORT = 8789
+/** Un Google falso para conectar el calendario. */
+const CALENDAR_PORT = 8790
 
 /** La app con la API real y una base recién cargada con los ejemplos. Ver docs/backend/desarrollo.md. */
 export default defineConfig({
@@ -21,7 +23,16 @@ export default defineConfig({
   },
   webServer: [
     {
+      command: `node --experimental-strip-types e2e-api/google-falso.ts servir ${CALENDAR_PORT}`,
+      url: `http://localhost:${CALENDAR_PORT}/auth?redirect_uri=x&state=x`,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
       command: 'npm run start:api',
+      env: {
+        GOOGLE_CLIENT_ID: 'cliente', GOOGLE_CLIENT_SECRET: 'secreto', GOOGLE_TOKEN_KEY: Buffer.alloc(32, 1).toString('base64'),
+        GOOGLE_FAKE_URL: `http://localhost:${CALENDAR_PORT}`,
+      },
       url: `http://localhost:${PORT}/api/health`,
       reuseExistingServer: !process.env.CI,
     },

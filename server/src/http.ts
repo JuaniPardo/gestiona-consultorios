@@ -7,6 +7,7 @@ import type { IdentityProvider } from './auth/provider'
 import { authorize, type Access } from './access'
 import type { Config } from './config'
 import { isUuid, transaction, type Pool } from './db'
+import type { CalendarSync } from './google/sync'
 import type { Storage } from './storage'
 
 export interface Deps {
@@ -14,6 +15,10 @@ export interface Deps {
   identity: IdentityProvider
   /** Sin configurar, todo funciona menos las fotos. */
   storage?: Storage
+  /** Sin configurar, la agenda funciona sola y Google no se menciona. */
+  calendar?: CalendarSync
+  /** Comprueba que quien pide una tarea programada sea el programador de Google Cloud. */
+  isScheduler?: (token: string) => Promise<boolean>
   config: Pick<Config, 'NODE_ENV' | 'CLIENT_IP_HEADER' | 'STATIC_DIR'>
 }
 

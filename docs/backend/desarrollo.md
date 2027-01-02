@@ -50,6 +50,8 @@ Cuentas de ejemplo, todas con la contraseña `AUTH_LOCAL_PASSWORD`: `patricia@co
 | `AUTH_URL`, `AUTH_API_KEY` | Dirección de Supabase Auth, terminada en `/auth/v1`, y clave publicable |
 | `AUTH_SECRET_KEY`, `SEED_PASSWORD` | Solo para `db:seed` con Supabase. Nunca en el servidor |
 | `STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` | Fotos. Van las cuatro o ninguna: sin ellas, todo funciona menos las imágenes |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_KEY` | Google Calendar. Van las tres o ninguna. La última son 32 bytes en base64 (`openssl rand -base64 32`); si se pierde, hay que volver a conectar |
+| `TASKS_CALLER`, `TASKS_AUDIENCE` | Cuenta de servicio de Cloud Scheduler y dirección de la app. Sin ellas, nadie puede correr las tareas programadas |
 | `CLIENT_IP_HEADER` | Encabezado con la dirección de quien se conecta, por ejemplo `x-forwarded-for`. Sin esto, detrás de un intermediario el límite de intentos sería común a todos |
 | `PORT` | Puerto. 8787 si no se indica |
 
@@ -123,11 +125,31 @@ No hay variables que configurar: el botón aparece solo, en un minuto, cuando Su
 
 Se pide solo nombre y correo. Con esos datos Google no exige verificación ni lista de personas de prueba.
 
-### Cuando llegue Google Calendar
+## Google Calendar
 
-Ingresar no da acceso al calendario. Conectarlo va a ser un permiso aparte, que la titular acepta una vez desde la app y la API
-guarda cifrado para sincronizar sin que esté conectada. Puede usar el mismo cliente de Google, con otra dirección de retorno.
-Así, entrar con una cuenta y sincronizar el calendario de otra es posible, y quitar uno no rompe el otro.
+La titular lo conecta en Más → Google Calendar. Los turnos de su agenda se copian en un calendario nuevo de la cuenta de Google que
+elija, que puede no ser la que usa para ingresar. **Por ahora va en un solo sentido:** nada de lo que se escribe en Google llega a la app.
+
+- **Permiso mínimo.** `calendar.app.created` solo deja manejar los calendarios que creó la app. No puede ver los demás.
+- **Qué se ve.** Se elige antes de conectar: «María F. · Pendiente» o «Turno reservado». Nunca salen servicio, teléfono, notas ni lo anotado al
+  reservar, que puede nombrar el tratamiento. Un turno sin paciente elegida es «Turno reservado». El evento lleva un enlace que pide ingresar.
+- **Sin duplicados.** El evento usa el identificador del turno. `google_event_links` guarda qué versión se envió, y la vista
+  `google_sync` compara: lo que no coincide está pendiente. Un corte en cualquier punto se corrige en la siguiente pasada.
+- **Cuándo se envía.** La app pide `calendar-connection/sync` al guardar. Cloud Scheduler llama a `/tasks/calendar-sync` cada 5 minutos por lo que
+  haya quedado, como un cambio de nombre o un error de Google. La tarea solo acepta pedidos firmados por Google para su cuenta de servicio.
+- **Si cambian el evento en Google.** Se respetan sus anotaciones y el color. El horario se reemplaza cuando el turno se modifica en la app.
+- **Permiso guardado.** Cifrado con `GOOGLE_TOKEN_KEY`, que no está en la base. El usuario `app_api` no puede leerlo; solo `app_worker`.
+- **Si se quita el permiso o se borra el calendario,** la agenda avisa a la titular. Al volver a conectar se pone al día.
+- **Pruebas.** `e2e-api/google-falso.ts` hace de Google. Falta repetirlas con el servicio real.
+
+### Activarlo
+
+1. En Google Cloud, *Google Auth Platform → Clients*: crear un cliente *Web application* con la dirección de retorno
+   `https://<dirección de la app>/conexion/google-calendar`. Puede ser el del ingreso, si se tiene su secreto.
+2. En *Audience*, publicar la app (*In production*). En modo de prueba, Google corta la conexión a los 7 días.
+3. En Cloud Shell, con la app ya publicada: `bash scripts/activar-calendario.sh`. Pide el identificador y el secreto, y programa la tarea.
+
+Si Google muestra un aviso de app sin verificar, es porque considera sensible el permiso. Conviene verificarla antes de sumar otras instituciones.
 
 ## Contenedor
 
@@ -137,8 +159,8 @@ apagarse. En un servicio que crea y apaga instancias, como Cloud Run:
 - **Conexiones.** El total es `DB_POOL_SIZE` por la cantidad máxima de instancias. La API funciona con un agrupador en modo
   transacción; `db:migrate` necesita una conexión directa o en modo sesión.
 - **Límite de intentos.** Se cuenta en memoria, por instancia. Con varias conviene llevarlo a la base.
-- **Tareas de fondo.** Hoy no hay. La futura sincronización con Google no debe depender de un proceso siempre encendido: necesita
-  un disparador programado o una instancia con procesador asignado siempre.
+- **Tareas de fondo.** No hay procesos siempre encendidos. La sincronización con Google corre dentro de pedidos: los de la app y los de
+  Cloud Scheduler.
 
 ## Versión de prueba en la nube
 

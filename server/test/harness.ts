@@ -6,12 +6,13 @@ import { createApp } from '../src/app'
 import { localIdentity, localSubject } from '../src/auth/local'
 import type { IdentityProvider } from '../src/auth/provider'
 import { createPool } from '../src/db'
+import type { Deps } from '../src/http'
 import { createStorage } from '../src/storage'
 import { assertContract } from './contract'
 
 export const PASSWORD = 'solo-para-pruebas'
 export const identity = localIdentity(PASSWORD)
-const pool = createPool(inject('apiUrl'), 20)
+export const pool = createPool(inject('apiUrl'), 20)
 export const admin = new pg.Pool({ connectionString: inject('adminUrl'), max: 2, options: '-c search_path=app,extensions' })
 const env = process.env
 /** Almacenamiento local que se comporta como R2. Se levanta con `npm run storage:local`. */
@@ -60,6 +61,8 @@ const caller = (target: typeof app) => async <T = any>(method: string, path: str
   return { status: response.status, body, cookie: response.headers.get('set-cookie') }
 }
 export const call = caller(app)
+/** La misma API y la misma base con algo más configurado. */
+export const withDeps = (extra: Partial<Deps>) => caller(createApp({ pool, identity, config, ...extra }))
 /** La misma API y la misma base con otro proveedor de acceso. */
 export const withIdentity = (other: IdentityProvider) => caller(createApp({ pool, identity: other, config }))
 

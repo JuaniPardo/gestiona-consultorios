@@ -1,3 +1,4 @@
+import { IS_DEMO } from '@/core/mode'
 import { formatMoney } from '@/core/money'
 import type { Organization } from '@/core/organization/types'
 import { patientName } from '@/modules/patients/types'
@@ -26,11 +27,12 @@ export const ATTENTION_LABELS: Record<AttentionStatus, string> = {
   cancelled: 'Cancelado',
 }
 
+const GOOGLE = IS_DEMO ? 'Google (simulado)' : 'Google Calendar'
 export const SYNC_LABELS: Record<SyncStatus, string> = {
-  synced: 'Al día con Google (simulado)',
-  pending: 'Guardado. Pendiente de sincronizar con Google (simulado)',
-  error: 'Guardado. No se pudo sincronizar con Google (simulado)',
-  conflict: 'Hay cambios distintos en Google (simulado)',
+  synced: `Al día con ${GOOGLE}`,
+  pending: `Guardado. Pendiente de sincronizar con ${GOOGLE}`,
+  error: `Guardado. No se pudo sincronizar con ${GOOGLE}. Se reintenta solo`,
+  conflict: `Hay cambios distintos en ${GOOGLE}`,
 }
 
 export const CONTACT_LABELS: Record<ContactPreference, string> = {

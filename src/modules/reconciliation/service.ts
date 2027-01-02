@@ -2,7 +2,9 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useOrganization } from '@/core/auth/SessionProvider'
 import { request } from '@/core/http/client'
 import { orgKeys } from '@/core/http/queryKeys'
+import { IS_DEMO } from '@/core/mode'
 import { dayRange, type Instant, type LocalDate } from '@/core/time'
+import { useSendToGoogle } from '@/modules/agenda/service'
 import type { AppointmentView } from '@/modules/agenda/types'
 import type { Service } from '@/modules/catalog/types'
 import type { Patient } from '@/modules/patients/types'
@@ -45,7 +47,7 @@ export function useReconciliationWeek(weekStart: LocalDate, options: { enabled?:
     queryFn: ({ signal }) => reconciliationApi.week(organization.id, range, signal),
     enabled: options.enabled ?? true,
     // Mientras haya algo saliendo hacia Google, volver a mirar.
-    refetchInterval: ({ state }) => (state.data?.appointments.some((a) => a.sync === 'pending') ? SYNC_POLL_MS : false),
+    refetchInterval: ({ state }) => (state.data?.appointments.some((a) => a.sync === 'pending') ? (IS_DEMO ? SYNC_POLL_MS : 10_000) : false),
   })
 }
 
@@ -69,11 +71,12 @@ export function useSimilarPatients(q: string, enabled: boolean) {
   })
 }
 
-function useOrgMutation<V, R>(run: (orgId: string, variables: V) => Promise<R>) {
+function useOrgMutation<V, R>(run: (orgId: string, variables: V) => Promise<R>, onSuccess?: (result: R) => void) {
   const { organization } = useOrganization()
   const client = useQueryClient()
   return useMutation({
     mutationFn: (variables: V) => run(organization.id, variables),
+    onSuccess: (result) => onSuccess?.(result),
     // También al fallar: una respuesta perdida puede haberse guardado igual.
     onSettled: () =>
       Promise.all([
@@ -85,11 +88,12 @@ function useOrgMutation<V, R>(run: (orgId: string, variables: V) => Promise<R>) 
 }
 
 export const useCompleteAppointment = () =>
-  useOrgMutation((orgId, v: { id: string; body: Completion }) => reconciliationApi.complete(orgId, v.id, v.body))
+  useOrgMutation((orgId, v: { id: string; body: Completion }) => reconciliationApi.complete(orgId, v.id, v.body), useSendToGoogle())
 
 export const useUnlinkAppointment = () =>
   useOrgMutation((orgId, v: { id: string; version: number; serviceId?: string }) =>
     reconciliationApi.unlink(orgId, v.id, v.version, v.serviceId),
+    useSendToGoogle(),
   )
 
 export const useClassifyEvent = () =>

@@ -1,6 +1,6 @@
 # 03 · API
 
-El contrato está en [openapi.yaml](openapi.yaml) (OpenAPI 3.1) y describe **las 66 operaciones que usa la aplicación**.
+El contrato está en [openapi.yaml](openapi.yaml) (OpenAPI 3.1) y describe **las 73 operaciones de la aplicación**.
 Con `VITE_API_MODE=http`, la app deja la API simulada y llama a la real sin cambiar pantallas.
 
 **Comprobado el 2 de enero de 2027.** Se compararon con el contrato 428 pedidos y respuestas de la API simulada: los
@@ -17,13 +17,14 @@ Salvo las de sesión, todas empiezan con `/api/v1/organizations/{orgId}`.
 | Sesión | `POST /auth/login`, `/auth/refresh` y `/auth/logout`, `GET /auth/options`, `POST /auth/google/start` y `/auth/google`, `GET /session`, `GET /platform/organizations` | A |
 | Equipo | `team`: integrantes, invitar, cancelar y suspender | A |
 | Agenda | Turnos, disponibilidad y otros calendarios | A |
+| Google Calendar | `calendar-connection`: conectar, cambiar cómo se ve, desconectar y enviar. `POST /tasks/calendar-sync`, para Cloud Scheduler | A+ |
 | Completar turnos | `reconciliation`, `complete`, `unlink`, clasificar eventos | A |
 | Pacientes y catálogo | Buscar, alta, ficha, servicios y abreviaturas | A |
 | Pendientes | `follow-ups` | B |
 | Historia y consulta | Historia, plan, borrador, cierre, correcciones y plantillas | B |
 | Fotografías | Galería, captura, decisiones y copias | B |
 
-La demo no tiene equipo ni ingreso con Google. Marca, horarios y conexiones se especificarán al implementarlos: la app todavía no tiene esas pantallas.
+La demo no tiene equipo ni ingreso con Google. Tampoco la conexión real con Google Calendar: tiene un Google simulado. Marca y horarios se especificarán al implementarlos: la app todavía no tiene esas pantallas.
 
 ## Reglas comunes
 
@@ -61,6 +62,7 @@ da error. Se conserva 24 horas. Empezar y cerrar una consulta, o invitar, no la 
 | Tomar una foto | Envía un número de ilustración | Pide una dirección con `uploads`, sube el archivo ahí y lo guarda con su `uploadId` |
 | Ver una foto o copia | La respuesta es la imagen | La respuesta es `{ url, expiresAt }` |
 | Google | Se sincroniza sola a los pocos segundos | Trabajo de fondo, con error y conflicto posibles |
+| Turnos en Google | Ida y vuelta, con eventos de ejemplo | Solo de la app hacia Google, por ahora |
 | Sin Google conectado | Todo turno pasa por «pendiente» y «al día» | `sync` no viene y la pantalla no menciona a Google |
 | Historia y pendientes | Siempre disponibles | Requieren los módulos `clinical` y `follow_ups`. Sin ellos, las pantallas se ocultan y la API responde 403 |
 

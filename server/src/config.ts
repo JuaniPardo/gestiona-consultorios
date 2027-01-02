@@ -23,6 +23,16 @@ const schema = z
     /** Clave de R2 limitada a ese bucket, con lectura y escritura de objetos. */
     STORAGE_ACCESS_KEY_ID: z.string().optional(),
     STORAGE_SECRET_ACCESS_KEY: z.string().optional(),
+    /** Cliente de Google para conectar calendarios. El ingreso con Google es aparte y lo maneja Supabase. */
+    GOOGLE_CLIENT_ID: z.string().optional(),
+    GOOGLE_CLIENT_SECRET: z.string().optional(),
+    /** 32 bytes en base64: cifra los permisos guardados. Si se pierde, hay que volver a conectar. */
+    GOOGLE_TOKEN_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'Tiene que ser de 32 bytes en base64').optional(),
+    /** Un Google falso, para pruebas en el navegador. */
+    GOOGLE_FAKE_URL: z.url().optional(),
+    /** Cuenta de servicio y destinatario con los que Cloud Scheduler firma sus pedidos. */
+    TASKS_CALLER: z.email().optional(),
+    TASKS_AUDIENCE: z.url().optional(),
     /** Carpeta con la app compilada, para servir todo desde la misma dirección. */
     STATIC_DIR: z.string().optional(),
   })
@@ -31,6 +41,10 @@ const schema = z
     const storage = [v.STORAGE_ENDPOINT, v.STORAGE_BUCKET, v.STORAGE_ACCESS_KEY_ID, v.STORAGE_SECRET_ACCESS_KEY].filter(Boolean).length
     if (storage > 0 && storage < 4) fail('Para las fotos hacen falta las cuatro variables STORAGE_*')
     if (v.NODE_ENV === 'production' && v.STORAGE_ENDPOINT && !v.STORAGE_ENDPOINT.startsWith('https:')) fail('STORAGE_ENDPOINT tiene que usar https')
+    const google = [v.GOOGLE_CLIENT_ID, v.GOOGLE_CLIENT_SECRET, v.GOOGLE_TOKEN_KEY].filter(Boolean).length
+    if (google > 0 && google < 3) fail('Para el calendario hacen falta GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET y GOOGLE_TOKEN_KEY')
+    if (Boolean(v.TASKS_CALLER) !== Boolean(v.TASKS_AUDIENCE)) fail('TASKS_CALLER y TASKS_AUDIENCE van juntas')
+    if (v.NODE_ENV === 'production' && v.GOOGLE_FAKE_URL) fail('GOOGLE_FAKE_URL no se permite en producción')
     if (v.AUTH_PROVIDER === 'local' && v.NODE_ENV === 'production') fail('El ingreso local no se permite en producción')
     if (v.AUTH_PROVIDER === 'local' && !v.AUTH_LOCAL_PASSWORD) fail('Falta AUTH_LOCAL_PASSWORD')
     if (v.AUTH_PROVIDER === 'supabase' && !(v.AUTH_URL && v.AUTH_API_KEY)) fail('Faltan AUTH_URL y AUTH_API_KEY')

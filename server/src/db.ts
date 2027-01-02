@@ -23,7 +23,7 @@ export const pgCode = (error: unknown): string | undefined =>
  */
 export async function transaction<T>(
   pool: Pool,
-  role: 'app_api' | 'app_platform',
+  role: 'app_api' | 'app_platform' | 'app_worker',
   operation: (client: Client) => Promise<T>,
 ): Promise<T> {
   for (let attempt = 1; ; attempt++) {
