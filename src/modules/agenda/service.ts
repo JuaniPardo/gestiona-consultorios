@@ -1,4 +1,5 @@
 import { keepPreviousData, onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback } from 'react'
 import { useOrganization } from '@/core/auth/SessionProvider'
 import { ApiError, request } from '@/core/http/client'
 import { orgKeys } from '@/core/http/queryKeys'
@@ -62,10 +63,12 @@ export function useAvailability(query: AvailabilityQuery | null) {
 /** Actualización a pedido. Falla si algo de lo que se ve no se pudo traer. */
 export function useRefreshAgenda() {
   const { organization } = useOrganization()
+  const exchange = useExchangeWithGoogle()
   const client = useQueryClient()
   return async () => {
     // Sin conexión, las consultas quedan en pausa y parecerían haber terminado bien.
     if (!onlineManager.isOnline()) throw new ApiError(0, { code: 'network', message: 'No hay conexión.' })
+    exchange()
     await Promise.all(
       [orgKeys.appointments, orgKeys.calendar, orgKeys.availability].map((key) =>
         client.invalidateQueries({ queryKey: key(organization.id) }, { throwOnError: true }),
@@ -75,18 +78,41 @@ export function useRefreshAgenda() {
 }
 
 /**
- * Envía a Google lo recién guardado, sin hacer esperar a quien guarda. Si falla no se avisa acá: cada turno muestra
+ * Trae lo nuevo de Google y envía lo pendiente, sin hacer esperar a nadie. Si falla no se avisa acá: cada turno muestra
  * su estado y el servidor lo reintenta cada pocos minutos.
  */
-export function useSendToGoogle() {
-  const { organization } = useOrganization()
+export function useExchangeWithGoogle() {
+  const { organization, can } = useOrganization()
   const client = useQueryClient()
-  return (saved: Pick<AppointmentView, 'sync'> | undefined) => {
-    if (IS_DEMO || saved?.sync !== 'pending') return
-    void request<void>(`/organizations/${organization.id}/calendar-connection/sync`, { method: 'POST' })
-      .then(() => client.invalidateQueries({ queryKey: orgKeys.appointments(organization.id) }))
+  const { id } = organization
+  const allowed = !IS_DEMO && can('appointments.write')
+  return useCallback(() => {
+    if (!allowed) return
+    void request<void>(`/organizations/${id}/calendar-connection/sync`, { method: 'POST' })
+      .then(() => Promise.all([orgKeys.appointments, orgKeys.calendar, orgKeys.availability].map((key) => client.invalidateQueries({ queryKey: key(id) }))))
       .catch(() => undefined)
+  }, [allowed, id, client])
+}
+
+/** Después de guardar, si el turno va a Google. */
+export function useSendToGoogle() {
+  const exchange = useExchangeWithGoogle()
+  return (saved: Pick<AppointmentView, 'sync'> | undefined) => {
+    if (saved?.sync === 'pending') exchange()
   }
+}
+
+/** Google y la app no coinciden: queda lo que eligió la persona. */
+export function useResolveGoogleReview() {
+  const { organization } = useOrganization()
+  const invalidate = useAgendaInvalidation()
+  const exchange = useExchangeWithGoogle()
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; version: number; keep: 'app' | 'google' }) =>
+      request<AppointmentView>(`/organizations/${organization.id}/appointments/${id}/google-review`, { method: 'POST', body }),
+    onSuccess: exchange,
+    onSettled: invalidate,
+  })
 }
 
 function useAgendaInvalidation() {

@@ -78,6 +78,7 @@ const operations = (org: TestOrganization): [string, string, unknown?][] => [
   ['GET', org.path(`/reconciliation?${period}`)],
   ['POST', org.path(`/appointments/${turno.id}/complete`), { version: 1, patientId: paciente.id }],
   ['POST', org.path(`/appointments/${turno.id}/unlink`), { version: 1 }],
+  ['POST', org.path(`/appointments/${turno.id}/google-review`), { version: 1, keep: 'app' }],
   ['GET', org.path(`/appointments/${turno.id}/google-event`)],
   ['PUT', org.path('/calendar-events/x/classification'), { as: 'block' }],
   ['DELETE', org.path('/calendar-events/x/classification')],

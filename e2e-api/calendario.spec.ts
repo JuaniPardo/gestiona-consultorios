@@ -11,7 +11,9 @@ async function signIn(page: Page, email: string) {
   await page.getByRole('button', { name: 'Ingresar' }).click()
 }
 
-test('la titular conecta su Google Calendar y los turnos se copian solos', async ({ browser }) => {
+test('la titular conecta su Google Calendar y los turnos van y vienen', async ({ browser }) => {
+  // Espera dos veces lo mínimo entre lecturas de Google.
+  test.setTimeout(120_000)
   const phone = await (await browser.newContext(iphone)).newPage()
   await signIn(phone, 'patricia@corvera.test')
   await expect(phone.getByRole('radio', { name: 'María F. · Pendiente' })).toBeChecked()
@@ -45,6 +47,41 @@ test('la titular conecta su Google Calendar y los turnos se copian solos', async
   await expect(phone.getByRole('dialog')).toContainText('Al día con Google Calendar')
   await phone.keyboard.press('Escape')
   await expect(phone.getByRole('dialog')).toHaveCount(0)
+
+  // Lo que anota en Google aparece para completar, y un cambio distinto en los dos lados se pregunta.
+  const google = 'http://localhost:8790/prueba/evento'
+  const iso = date.toISOString().slice(0, 10)
+  const at = (time: string) => ({ dateTime: `${iso}T${time}:00-04:00` })
+  const note = (event: object) => fetch(google, { method: 'POST', body: JSON.stringify({ owner: ACCOUNT, ...event }) })
+  await note({ summary: `${name} en Google`, start: at('07:00'), end: at('07:30') })
+  await note({ summary: 'Mantenimiento de equipos', start: at('07:30'), end: at('08:00') })
+  await note({ id: id.replaceAll('-', ''), start: at('08:00'), end: at('08:30') })
+  await phone.waitForTimeout(15_000)
+  const mac = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage()
+  await signIn(mac, 'patricia@corvera.test')
+  await expect(mac.getByText(`Cuenta ${ACCOUNT}`)).toBeVisible()
+  await mac.goto(`/o/corvera/agenda/completar?fecha=${iso}`)
+  await expect(mac.getByText(`${name} en Google`)).toBeVisible()
+  await expect(mac.getByText('Parece un bloqueo, no una paciente. ¿Qué es?')).toBeVisible()
+  await mac.screenshot({ path: 'test-results/completar-desde-google.png' })
+  await phone.goto(`${day}&turno=${id}`)
+  await expect(phone.getByRole('dialog')).toContainText('de 08:00 a 08:30')
+
+  // Si lo borran en Google estando confirmado, se pregunta antes de cancelar.
+  const sheet = phone.getByRole('dialog')
+  await sheet.getByRole('button', { name: 'Marcar confirmado' }).click()
+  await expect(sheet).toContainText('Confirmado')
+  await phone.goto(`${day}&turno=${id}`)
+  await expect(sheet).toContainText('Al día con Google Calendar')
+  await note({ id: id.replaceAll('-', ''), status: 'cancelled' })
+  await phone.waitForTimeout(15_000)
+  await phone.goto(day)
+  await expect(phone.getByText('Revisar Google')).toBeVisible()
+  await phone.goto(`${day}&turno=${id}`)
+  await expect(sheet.getByText('Lo borraron en Google')).toBeVisible()
+  await phone.screenshot({ path: 'test-results/borrado-en-google-iphone.png' })
+  await sheet.getByRole('button', { name: 'Conservar el turno' }).click()
+  await expect(sheet.getByText('Lo borraron en Google')).toHaveCount(0)
 
   const desk = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage()
   await signIn(desk, 'patricia@corvera.test')

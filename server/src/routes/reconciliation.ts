@@ -1,13 +1,14 @@
 import { Hono } from 'hono'
 import { HttpProblem } from '@/core/http/problem'
 import { normalizeText } from '@/core/text'
-import { assertPatientChange } from '@/modules/agenda/domain/changes'
+import { applyChanges, assertPatientChange } from '@/modules/agenda/domain/changes'
 import type { Appointment } from '@/modules/agenda/types'
 import { suggest } from '@/modules/reconciliation/domain/suggest'
-import { aliasesSchema, classificationSchema, completionSchema, unlinkSchema } from '@/modules/reconciliation/schemas'
+import { aliasesSchema, classificationSchema, completionSchema, googleReviewSchema, unlinkSchema } from '@/modules/reconciliation/schemas'
 import type { GoogleEventView, ReconciliationWeek, SameDayDetails } from '@/modules/reconciliation/types'
 import type { Access } from '../access'
-import { assertService, getAppointment, listAppointments, listServices, lockAppointment, sameDayAppointments, saveAppointment } from '../appointments'
+import { assertFree, assertService, getAppointment, listAppointments, listServices, lockAppointment, sameDayAppointments, saveAppointment } from '../appointments'
+import { classifyEvent, listCalendarEvents } from '../calendarEvents'
 import { isUuid } from '../db'
 import { audit, forOrganization, parseBody, type Deps, type Env } from '../http'
 import { allPatients, getPatient } from '../patients'
@@ -25,12 +26,18 @@ export function reconciliationRoutes(deps: Deps) {
   const routes = new Hono<Env>()
 
   routes.get('/reconciliation', org('appointments.reconcile', async (access, c): Promise<ReconciliationWeek> => {
-    const appointments = await listAppointments(access, periodOf(c))
+    const period = periodOf(c)
+    const appointments = await listAppointments(access, period)
     const patients = await allPatients(access)
     const services = await listServices(access)
     return {
-      appointments: appointments.map((a) => ({ ...a, suggestion: suggest(a.originalText, patients, services) })),
-      events: [],
+      appointments: appointments.map((a) => ({
+        ...a,
+        suggestion: suggest(a.originalText, patients, services),
+        // Lo que nació en Google se puede volver a clasificar mientras no se haya completado.
+        convertedFromEventId: a.origin === 'google' && !a.patientId ? a.id : undefined,
+      })),
+      events: await listCalendarEvents(access, period),
     }
   }))
 
@@ -83,16 +90,44 @@ export function reconciliationRoutes(deps: Deps) {
     return (await listServices(access, id))[0]
   }))
 
-  // Sin Google conectado ningún turno tiene evento, ni hay eventos sueltos para clasificar.
+  /** Google y la app dicen cosas distintas: la persona elige cuál vale. */
+  routes.post('/appointments/:id/google-review', org('appointments.write', async (access, c) => {
+    const { version, keep } = await parseBody(c, googleReviewSchema)
+    const current = await lockAppointment(access, c.req.param('id') ?? '')
+    const { googleReview: review } = await getAppointment(access, current.id)
+    if (!review) return getAppointment(access, current.id)
+    await assertVersion(access, current, version)
+    const close = (sendAgain: boolean) =>
+      access.db.query(
+        `UPDATE google_event_links SET base_starts_at = coalesce(review_starts_at, base_starts_at), base_ends_at = coalesce(review_ends_at, base_ends_at),
+           review = NULL, review_starts_at = NULL, review_ends_at = NULL, appointment_version = CASE WHEN $3 THEN 0 ELSE appointment_version END
+         WHERE organization_id = $1 AND appointment_id = $2 AND review IS NOT NULL`,
+        [access.organization.id, current.id, sendAgain],
+      )
+    if (keep === 'app') {
+      await close(true)
+      await audit(access, 'appointments.google_review', { type: 'appointment', id: current.id }, { keep, kind: review.kind })
+      return getAppointment(access, current.id)
+    }
+    const changes = review.kind === 'moved' ? { start: review.start, end: review.end } : { attention: 'cancelled' as const }
+    const { next, needsFreeSlot } = applyChanges(current, changes, access.organization.timezone, new Date().toISOString())
+    // Lo eligió a la vista del horario: los avisos no frenan, otro turno en el mismo lugar sí.
+    if (needsFreeSlot) await assertFree(access, next)
+    await close(false)
+    return saveAppointment(access, current, next, 'appointments.update')
+  }))
+
+  // El detalle del evento es de la demo, que tiene su Google simulado.
   routes.get('/appointments/:id/google-event', org('appointments.read', async (access, c): Promise<GoogleEventView> => {
     await getAppointment(access, c.req.param('id') ?? '')
     return { event: null, pending: false }
   }))
-  routes.put('/calendar-events/:id/classification', org('appointments.reconcile', async (_access, c) => {
-    await parseBody(c, classificationSchema)
-    throw new HttpProblem('not_found', 'No encontramos ese evento')
+  routes.put('/calendar-events/:id/classification', org('appointments.reconcile', async (access, c) => {
+    const { as } = await parseBody(c, classificationSchema)
+    await classifyEvent(access, c.req.param('id') ?? '', as)
   }))
-  routes.delete('/calendar-events/:id/classification', org('appointments.reconcile', async () => undefined))
+  routes.delete('/calendar-events/:id/classification', org('appointments.reconcile', (access, c) =>
+    classifyEvent(access, c.req.param('id') ?? '', null)))
 
   return routes
 }

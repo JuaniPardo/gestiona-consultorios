@@ -16,6 +16,9 @@ export const unlinkSchema = z.object({
   /** Servicio que ya estaba elegido antes de vincular a la paciente. */
   serviceId: z.string().min(1).optional(),
 })
+/** Google y la app no coinciden. `google` acepta lo de allá: mover, o cancelar si lo borraron. */
+export const googleReviewSchema = z.object({ version: z.number().int(), keep: z.enum(['app', 'google']) })
+
 export const classificationSchema = z.object({ as: z.enum(['block', 'appointment']) })
 export const aliasesSchema = z.object({
   aliases: z.array(z.string().trim().min(2, 'Al menos dos letras').max(40, 'Hasta 40 letras')).max(20, 'Hasta 20 por servicio'),

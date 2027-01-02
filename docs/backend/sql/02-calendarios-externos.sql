@@ -1,6 +1,7 @@
 -- Diseño de referencia: conexión con Google (y lectura de otros calendarios).
--- La copia de turnos hacia Google ya existe en server/migrations/0006, con tablas propias (google_*). Lo de acá es lo
--- que falta: leer de Google. Al construirlo, adaptarlo a esas tablas en vez de crear connections y calendar_links.
+-- El calendario que crea la app ya se lee y se escribe (server/migrations/0006 y 0007), con tablas propias (google_*).
+-- Lo de acá es lo que falta: otros calendarios, como el personal. Pide un permiso de Google más amplio. Al construirlo,
+-- adaptarlo a esas tablas en vez de crear connections y calendar_links.
 -- Se agrega sobre 01 al habilitar el módulo; la agenda interna funciona sin esto.
 SET ROLE app_owner;
 SET search_path = app, extensions;

@@ -19,7 +19,7 @@ tags:
   - name: Agenda
     description: Disponibilidad, turnos y otros calendarios
   - name: Google Calendar
-    description: Copia de los turnos en un calendario propio
+    description: Un calendario propio que se actualiza en los dos sentidos
   - name: Completar turnos
     description: Vincular reservas y clasificar eventos
   - name: Pacientes
@@ -800,6 +800,51 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /organizations/{orgId}/appointments/{appointmentId}/google-review:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/appointmentId"
+    post:
+      tags:
+        - Completar turnos
+      operationId: resolveGoogleReview
+      summary: Elegir qué vale cuando Google y la app no coinciden
+      description: "Permiso: appointments.write. Con google se acepta lo de allá: se mueve el turno, o se cancela si lo borraron. Con app, el evento vuelve a quedar como el turno."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                version:
+                  type: integer
+                keep:
+                  type: string
+                  enum:
+                    - app
+                    - google
+              required:
+                - version
+                - keep
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Schedule"
+        "422":
+          $ref: "#/components/responses/Invalid"
   /organizations/{orgId}/calendar-events/{eventId}/classification:
     parameters:
       - $ref: "#/components/parameters/orgId"
@@ -992,8 +1037,8 @@ paths:
       tags:
         - Google Calendar
       operationId: syncCalendar
-      summary: Enviar a Google los turnos pendientes
-      description: "Permiso: appointments.write. Repetirlo no duplica nada. El resultado se ve en sync de cada turno."
+      summary: Leer lo nuevo de Google y enviar los turnos pendientes
+      description: "Permiso: appointments.write. Lee como mucho cada 15 segundos. Repetirlo no duplica nada. El resultado se ve en sync de cada turno."
       responses:
         "204":
           description: Hecho, sin contenido
@@ -2388,6 +2433,11 @@ components:
           type: string
         serviceId:
           type: string
+        overlaps:
+          description: Llegó de Google encima de otro turno. Hay que mover o cancelar uno de los dos.
+          type: boolean
+        googleReview:
+          $ref: "#/components/schemas/GoogleReview"
         serviceName:
           type: string
         start:
@@ -4172,6 +4222,22 @@ components:
         - name
         - workingHours
       type: object
+    GoogleReview:
+      description: Cambió de horario en los dos lados (moved, con el horario de Google), o se borró en Google (deleted).
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum:
+            - moved
+            - deleted
+        start:
+          $ref: "#/components/schemas/Instant"
+        end:
+          $ref: "#/components/schemas/Instant"
+      required:
+        - kind
     ReconciliationAppointment:
       properties:
         administrativeNote:
@@ -4231,6 +4297,11 @@ components:
           type: string
         serviceId:
           type: string
+        overlaps:
+          description: Llegó de Google encima de otro turno. Hay que mover o cancelar uno de los dos.
+          type: boolean
+        googleReview:
+          $ref: "#/components/schemas/GoogleReview"
         serviceName:
           type: string
         start:

@@ -17,7 +17,7 @@ Salvo las de sesión, todas empiezan con `/api/v1/organizations/{orgId}`.
 | Sesión | `POST /auth/login`, `/auth/refresh` y `/auth/logout`, `GET /auth/options`, `POST /auth/google/start` y `/auth/google`, `GET /session`, `GET /platform/organizations` | A |
 | Equipo | `team`: integrantes, invitar, cancelar y suspender | A |
 | Agenda | Turnos, disponibilidad y otros calendarios | A |
-| Google Calendar | `calendar-connection`: conectar, cambiar cómo se ve, desconectar y enviar. `POST /tasks/calendar-sync`, para Cloud Scheduler | A+ |
+| Google Calendar | `calendar-connection`: conectar, cambiar cómo se ve, desconectar, leer y enviar. `POST /tasks/calendar-sync`, para Cloud Scheduler | A+ |
 | Completar turnos | `reconciliation`, `complete`, `unlink`, clasificar eventos | A |
 | Pacientes y catálogo | Buscar, alta, ficha, servicios y abreviaturas | A |
 | Pendientes | `follow-ups` | B |

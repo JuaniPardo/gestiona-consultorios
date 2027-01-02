@@ -35,6 +35,8 @@ interface AppointmentRow {
   patient_phone: string | null
   service_name: string | null
   sync?: Appointment['sync'] | null
+  overlap_review?: boolean
+  google_review?: { kind: 'moved' | 'deleted'; start: string | null; end: string | null } | null
 }
 
 /** Sin Google conectado, o si el turno no va a Google, `sync` no se informa. */
@@ -61,6 +63,12 @@ const toAppointment = (r: AppointmentRow): Appointment => ({
   updatedAt: r.updated_at.toISOString(),
 })
 
+const reviewOf = (review: AppointmentRow['google_review']): AppointmentView['googleReview'] => {
+  if (!review) return undefined
+  const { kind, start, end } = review
+  return kind === 'moved' ? { kind, start: new Date(start!).toISOString(), end: new Date(end!).toISOString() } : { kind }
+}
+
 const toView = (r: AppointmentRow): AppointmentView => {
   const appointment = toAppointment(r)
   return {
@@ -75,14 +83,20 @@ const toView = (r: AppointmentRow): AppointmentView => {
         }
       : undefined,
     serviceName: r.service_name ?? undefined,
+    overlaps: (r.overlap_review && r.attention !== 'cancelled') || undefined,
+    googleReview: reviewOf(r.google_review),
   }
 }
 
 const VIEW = `SELECT a.*, p.first_name AS patient_first_name, p.last_name AS patient_last_name,
     p.phone AS patient_phone, s.name AS service_name,
-    (SELECT CASE WHEN bool_or(g.pending AND g.attempts >= 3) THEN 'error' WHEN bool_or(g.pending) THEN 'pending'
+    (SELECT CASE WHEN bool_or(g.review IS NOT NULL) THEN 'conflict' WHEN bool_or(g.pending AND g.attempts >= 3) THEN 'error' WHEN bool_or(g.pending) THEN 'pending'
                  WHEN count(*) > 0 THEN 'synced' END
-     FROM google_sync g WHERE g.organization_id = a.organization_id AND g.appointment_id = a.id) AS sync
+     FROM google_sync g WHERE g.organization_id = a.organization_id AND g.appointment_id = a.id) AS sync,
+    (SELECT json_build_object('kind', l.review, 'start', l.review_starts_at, 'end', l.review_ends_at)
+     FROM google_sync g JOIN google_event_links l
+       ON l.organization_id = g.organization_id AND l.connection_id = g.connection_id AND l.appointment_id = g.appointment_id
+     WHERE g.organization_id = a.organization_id AND g.appointment_id = a.id AND g.review IS NOT NULL LIMIT 1) AS google_review
   FROM appointments a
   LEFT JOIN patients p ON p.organization_id = a.organization_id AND p.id = a.patient_id
   LEFT JOIN services s ON s.organization_id = a.organization_id AND s.id = a.service_id
@@ -311,6 +325,9 @@ export async function saveAppointment(access: Access, current: Appointment, next
        deposit_recorded_at = $14, deposit_recorded_by = CASE WHEN $15 THEN $16::uuid WHEN $14::timestamptz IS NULL THEN NULL ELSE deposit_recorded_by END,
        completed_at = CASE WHEN NOT $17 THEN NULL WHEN $18 THEN now() ELSE coalesce(completed_at, now()) END,
        completed_by = CASE WHEN NOT $17 THEN NULL WHEN $18 THEN $16::uuid ELSE coalesce(completed_by, $16::uuid) END,
+       -- Un horario nuevo ya se comprobó: deja de estar encimado.
+       overlap_review = overlap_review AND $11::attention_status <> 'cancelled'
+         AND (professional_id, starts_at, ends_at) = ($3::uuid, $4::timestamptz, $5::timestamptz),
        updated_by = $16
      WHERE organization_id = $1 AND id = $2 RETURNING *`,
     [

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useOrganization } from '@/core/auth/SessionProvider'
 import { isApiError } from '@/core/http/client'
 import { localTimeOf } from '@/core/time'
+import { GoogleReviewNotice } from '@/modules/agenda/components/GoogleReviewNotice'
 import type { Service } from '@/modules/catalog/types'
 import { PatientForm } from '@/modules/patients/components/PatientForm'
 import { patientFromQuery } from '@/modules/patients/components/PatientMatches'
@@ -169,6 +170,14 @@ export function AppointmentRow(props: AppointmentRowProps) {
           </>
         )}
       </tr>
+
+      {(a.googleReview || a.overlaps) && (
+        <tr className={classes.detail}>
+          <td colSpan={5}>
+            <GoogleReviewNotice appointment={a} />
+          </td>
+        </tr>
+      )}
 
       {creating !== null && (
         <tr className={classes.detail}>
