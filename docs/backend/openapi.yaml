@@ -719,6 +719,94 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /organizations/{orgId}/patient-avatars:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    get:
+      tags:
+        - Pacientes
+      operationId: listPatientAvatars
+      summary: Fotos de perfil, varias juntas
+      description: "Permiso: patients.read. Aparte de la búsqueda para no demorarla. Una foto reemplazada, quitada o
+        de otra institución no viene."
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          description: Valores de avatarId separados por comas. Se atienden los primeros 50.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PatientAvatar"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /organizations/{orgId}/patients/{patientId}/avatar:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+      - $ref: "#/components/parameters/patientId"
+    put:
+      tags:
+        - Pacientes
+      operationId: setPatientAvatar
+      summary: Poner o cambiar la foto de perfil
+      description: "Permiso: patient_avatars.write. Dato administrativo, separado de las fotos clínicas. Se guarda solo una
+        miniatura de 160 × 160, sin datos del teléfono, y reemplaza a la anterior. No cambia la versión de la ficha."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - image
+              properties:
+                image:
+                  description: JPG, PNG o WebP en base64, ya reducido por la aplicación.
+                  type: string
+                  maxLength: 200000
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      tags:
+        - Pacientes
+      operationId: removePatientAvatar
+      summary: Quitar la foto de perfil
+      description: "Permiso: patient_avatars.write. La imagen se borra."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /organizations/{orgId}/patients/{patientId}:
     parameters:
       - $ref: "#/components/parameters/orgId"
@@ -3097,10 +3185,24 @@ components:
         - DOCTOR
         - RECEPTIONIST
       type: string
+    PatientAvatar:
+      properties:
+        id:
+          type: string
+        image:
+          description: "Miniatura lista para mostrar, como dirección data:."
+          type: string
+      required:
+        - id
+        - image
+      type: object
     Patient:
       description: Ficha administrativa. Lo clínico vive aparte y tiene otros permisos.
       properties:
         administrativeNote:
+          type: string
+        avatarId:
+          description: Foto de perfil vigente. Cambia con cada foto nueva; la imagen se pide aparte.
           type: string
         createdAt:
           $ref: "#/components/schemas/Instant"

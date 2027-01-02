@@ -19,4 +19,12 @@ export const patientInputSchema = z.object({
   administrativeNote: optionalText(500),
 })
 
+/** Cuántas fotos de perfil se piden juntas. */
+export const MAX_AVATARS = 50
+
+/** La foto ya reducida, en base64. */
+export const avatarInputSchema = z.object({
+  image: z.base64('No se pudo leer la foto').min(1, 'Falta la foto').max(200_000, 'La foto es demasiado pesada'),
+})
+
 export type PatientInput = z.input<typeof patientInputSchema>

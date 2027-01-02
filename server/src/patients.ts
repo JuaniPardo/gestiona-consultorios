@@ -18,12 +18,14 @@ interface PatientRow {
   phone: string | null
   email: string | null
   admin_note: string | null
+  avatar_id: string | null
   version: number
   created_at: Date
   updated_at: Date
 }
 
-const COLUMNS = 'id, organization_id, first_name, last_name, phone, email, admin_note, version, created_at, updated_at'
+const COLUMNS = `id, organization_id, first_name, last_name, phone, email, admin_note, version, created_at, updated_at,
+  (SELECT a.id FROM patient_avatars a WHERE a.organization_id = patients.organization_id AND a.patient_id = patients.id) AS avatar_id`
 const FIELDS = ['firstName', 'lastName', 'phone', 'email', 'administrativeNote'] as const
 
 const toPatient = (r: PatientRow): Patient => ({
@@ -34,6 +36,7 @@ const toPatient = (r: PatientRow): Patient => ({
   phone: r.phone ?? undefined,
   email: r.email ?? undefined,
   administrativeNote: r.admin_note ?? undefined,
+  avatarId: r.avatar_id ?? undefined,
   createdAt: r.created_at.toISOString(),
   updatedAt: r.updated_at.toISOString(),
   version: r.version,

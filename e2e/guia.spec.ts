@@ -71,6 +71,25 @@ test('U04 · pasar la cita al jueves y deshacer', async ({ page }) => {
   await expect(page.getByRole('listitem').filter({ hasText: '09:00' }).getByRole('button', { name: /María Botox/ })).toBeVisible()
 })
 
+test('al cambiar de día no se puede tocar un horario del día anterior', async ({ page }) => {
+  await enter(page)
+  await page.goto('/o/corvera/agenda?fecha=2027-01-11')
+  await page.getByRole('button', { name: /María Botox/ }).click()
+  await sheet(page).getByRole('button', { name: 'Mover' }).click()
+  const slot = sheet(page).getByRole('group', { name: 'Horarios libres' }).getByRole('button').first()
+  await expect(slot).toBeEnabled()
+  await sheet(page).getByRole('button', { name: 'Otro día' }).click()
+  const day = page.getByRole('button', { name: /^14 (de )?enero/i })
+  await expect(day).toBeVisible()
+  // Con el reloj detenido, la respuesta con los horarios del jueves no llega.
+  await page.clock.pauseAt('2027-01-06T13:00:00Z')
+  await day.click()
+  await expect(slot).toBeDisabled()
+  await page.clock.resume()
+  await slot.click()
+  await expect(sheet(page).getByRole('button', { name: /^Mover a jue 14 ene/ })).toBeEnabled()
+})
+
 test('U05 · encontrar por teléfono', async ({ page }) => {
   await enter(page)
   await openNav(page, 'Pacientes')

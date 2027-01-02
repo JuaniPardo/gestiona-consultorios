@@ -90,6 +90,13 @@ El de la versión de prueba ya existe (`corvera-prueba-fotos`, sin respaldo porq
 
 Repetir ahí las pruebas: el emulador de Cloudflare es experimental y no reemplaza al servicio real.
 
+## Foto de perfil
+
+Dato administrativo y opcional: la ve todo el equipo y la cambian titulares y médicos. Recepción solo la ve. No tiene relación con las fotos
+clínicas ni usa R2. El navegador la recorta y achica antes de subirla, y la base guarda una sola miniatura de 160 × 160 en
+`patient_avatars`. La búsqueda devuelve `avatarId` y las imágenes se piden después, todas juntas: si tardan o fallan, quedan las
+iniciales.
+
 ## Contenedor
 
 `Dockerfile` arma una imagen estándar que escucha en `PORT`, no escribe en disco y termina los pedidos en curso al

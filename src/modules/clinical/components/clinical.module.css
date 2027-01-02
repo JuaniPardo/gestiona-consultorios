@@ -11,6 +11,11 @@
   border-bottom: 1px solid var(--gc-divider);
 }
 
+.avatar {
+  flex: none;
+  border-radius: 50%;
+}
+
 .identity {
   flex: 1;
   min-width: 0;

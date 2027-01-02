@@ -1,8 +1,9 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { HttpProblem } from '@/core/http/problem'
-import { patientInputSchema } from '@/modules/patients/schemas'
+import { avatarInputSchema, MAX_AVATARS, patientInputSchema } from '@/modules/patients/schemas'
 import { searchSimilar } from '@/modules/reconciliation/domain/suggest'
+import { loadAvatars, removeAvatar, setAvatar } from '../avatars'
 import { createOnce, forOrganization, parseBody, type Deps, type Env } from '../http'
 import { allPatients, duplicatesOf, findPatients, getPatient, insertPatient, listPatients, updatePatient } from '../patients'
 
@@ -45,6 +46,15 @@ export function patientRoutes(deps: Deps) {
     const { version, ...input } = await parseBody(c, updateSchema)
     return updatePatient(access, c.req.param('id') ?? '', version, input)
   }))
+
+  // Aparte de la búsqueda, que así no espera a las imágenes.
+  routes.get('/patient-avatars', org('patients.read', (access, c) =>
+    loadAvatars(access, (c.req.query('ids') ?? '').split(',').slice(0, MAX_AVATARS))))
+
+  routes.put('/patients/:id/avatar', org('patient_avatars.write', async (access, c) =>
+    setAvatar(access, c.req.param('id') ?? '', (await parseBody(c, avatarInputSchema)).image)))
+
+  routes.delete('/patients/:id/avatar', org('patient_avatars.write', (access, c) => removeAvatar(access, c.req.param('id') ?? '')))
 
   return routes
 }

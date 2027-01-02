@@ -9,9 +9,17 @@ export interface Patient {
   phone?: string
   email?: string
   administrativeNote?: string
+  /** Foto de perfil vigente. Cambia con cada foto nueva; la imagen se pide aparte. */
+  avatarId?: string
   createdAt: Instant
   updatedAt: Instant
   version: number
+}
+
+export interface PatientAvatar {
+  id: string
+  /** Miniatura lista para mostrar, como dirección `data:`. */
+  image: string
 }
 
 export type DuplicateReason = 'same_phone' | 'same_name'

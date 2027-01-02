@@ -3,10 +3,9 @@
   min-height: 52px;
   padding: 8px 12px;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0 12px;
+  gap: 12px;
   background: var(--gc-surface);
   border: 1px solid var(--gc-divider);
   border-radius: 10px;
@@ -17,10 +16,15 @@
 }
 
 .option strong {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
   font-weight: 600;
 }
 
-.option span {
+.option > span:last-child {
+  text-align: right;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   color: var(--gc-text-muted);

@@ -1,11 +1,13 @@
-import { ActionIcon, Button, Text, Title } from '@mantine/core'
+import { ActionIcon, Button, Text, Title, UnstyledButton } from '@mantine/core'
 import { ArrowLeft, UserPen } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useOrganization } from '@/core/auth/SessionProvider'
 import { isApiError } from '@/core/http/client'
 import { formatPhone } from '@/core/text'
+import { PatientAvatar } from '@/modules/patients/components/PatientAvatar'
 import { PatientForm } from '@/modules/patients/components/PatientForm'
+import { PatientPhotoField } from '@/modules/patients/components/PatientPhotoField'
 import { usePatient } from '@/modules/patients/service'
 import { patientName } from '@/modules/patients/types'
 import { Sheet } from '@/shared/Sheet'
@@ -51,6 +53,13 @@ function PatientRecord({ patientId }: { patientId: string }) {
         <ActionIcon aria-label="Volver" onClick={goBack}>
           <ArrowLeft size={22} />
         </ActionIcon>
+        {can('patient_avatars.write') ? (
+          <UnstyledButton className={classes.avatar} aria-label="Foto de perfil" title="Foto de perfil" onClick={() => setEditing(true)}>
+            <PatientAvatar patient={patient} size={48} />
+          </UnstyledButton>
+        ) : (
+          <PatientAvatar patient={patient} size={48} />
+        )}
         <div className={classes.identity}>
           <Title order={1}>{patientName(patient)}</Title>
           <p>{patient.phone ? formatPhone(patient.phone) : 'Sin teléfono'}</p>
@@ -82,6 +91,7 @@ function PatientRecord({ patientId }: { patientId: string }) {
       )}
 
       <Sheet opened={editing} onClose={() => setEditing(false)} title="Editar datos">
+        {can('patient_avatars.write') && <PatientPhotoField patient={patient} />}
         <PatientForm patient={patient} onDone={() => setEditing(false)} onCancel={() => setEditing(false)} />
       </Sheet>
     </>
