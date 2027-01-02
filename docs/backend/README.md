@@ -14,8 +14,8 @@ fotos contra un emulador de R2. Google y WhatsApp siguen siendo diseño. Para pr
 - **Lo clínico vive aparte.** Ni la plataforma ni el titular por ser titular pueden leerlo. Hace falta rol
   médico y relación asistencial con esa paciente.
 - **Alojamiento recomendado:** Supabase Pro en San Pablo para base, acceso y archivos, más una API propia en
-  Fly.io en la misma ciudad. Entre **USD 32 y 38 por mes** estimados, sin impuestos. Hay una propuesta
-  posterior con Cloud Run, sin confirmar: [04](04-backend-y-alojamiento.md).
+  Fly.io en la misma ciudad. Entre **USD 32 y 38 por mes** estimados, sin impuestos. Después se
+  eligió Cloud Run en lugar de Fly.io: [04](04-backend-y-alojamiento.md).
 - **El primer piloto usa solo agenda y pacientes.** Historia y fotos quedan diseñadas y se agregan después sin
   rehacer lo anterior.
 
@@ -47,7 +47,7 @@ usarlo con turnos reales.
 
 | Decisión | Quién | Propuesta incluida en el diseño |
 |---|---|---|
-| Proveedor y presupuesto | Juan | Supabase + Cloud Run (antes, Fly.io) y fotos en R2 |
+| Presupuesto mensual | Juan | Proveedores elegidos: Supabase, Cloud Run y R2 |
 | Cuánta información se acepta perder ante una falla | Juan | Hasta 1 hora, con copia propia cada hora |
 | Acceso clínico entre profesionales | Médica titular | Cada una ve a quienes atiende; habilitarse sin turno o compartir exige un motivo |
 | Perfil «Ampliado» de Google | Juan | No incluirlo: muestra tratamiento y teléfono. Se puede agregar después |

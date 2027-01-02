@@ -1,7 +1,7 @@
 import { createStorage } from './storage'
 import { localSubject } from './auth/local'
 import { migrate, setGatewayPassword } from './migrate'
-import { createSupabaseAccounts, seed } from './seed'
+import { createSupabaseAccounts, hasOrganizations, seed } from './seed'
 
 const need = (name: string): string => {
   const value = process.env[name]
@@ -23,6 +23,10 @@ async function main(command: string | undefined) {
       console.log('Usuario app_gateway habilitado')
     }
   } else if (command === 'seed') {
+    if (await hasOrganizations(admin)) {
+      console.log('La base ya tiene instituciones: no se cargó ni se cambió nada')
+      return
+    }
     if (process.env.AUTH_PROVIDER === 'supabase') {
       const ids = await createSupabaseAccounts(need('AUTH_URL'), need('AUTH_SECRET_KEY'), need('SEED_PASSWORD'))
       await seed(admin, (email) => ids.get(email)!, storage)
