@@ -133,7 +133,7 @@ export function buildSeed(todayDate: LocalDate, now: Instant): SeedData {
     if (weekday === 2) addEvent('cal_family', 'Llevar a los chicos a natación', at(date, '16:30'), at(date, '17:30'))
     if (weekday === 4) addEvent('cal_family', 'Reunión del colegio', at(date, '11:30'), at(date, '12:30'))
     if (weekday === 3) addEvent('cal_personal', 'Gimnasio', at(date, '09:00'), at(date, '10:00'))
-    if (weekday === 5 && d > 7 && d <= 14) addEvent('cal_training', 'Curso de actualización', at(date, '14:30'), at(date, '19:00'))
+    if (weekday === 5 && d > 7 && d <= 14) addEvent('cal_training', 'Curso de actualización', at(date, '14:00'), at(date, '17:00'))
   }
 
   // El próximo lunes reproduce la tabla de «Completar turnos» (sección 05).
@@ -183,9 +183,9 @@ export function buildSeed(todayDate: LocalDate, now: Instant): SeedData {
     // La agenda se va vaciando hacia adelante, como en la vida real.
     const density = d <= 2 ? 0.62 : d <= 8 ? 0.4 : 0.2
     for (const block of CORVERA_HOURS.filter((h) => h.weekday === weekdayOf(date))) {
-      if (date === monday && block.from < '12:00') continue
       const blockEnd = at(date, block.to)
-      let start = at(date, block.from)
+      // La mañana de ese lunes ya tiene las reservas de ejemplo.
+      let start = at(date, date === monday ? '12:30' : block.from)
       while (minutesBetween(start, blockEnd) >= 30) {
         const key = rnd.chance(0.75) ? rnd.pick(frequent) : rnd.pick(CORVERA_SERVICES).key
         const service = serviceByKey.get(key)!
