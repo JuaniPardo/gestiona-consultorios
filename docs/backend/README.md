@@ -4,7 +4,7 @@ Etapa P0 de la guía de producto (secciones 06 a 13, 17 y 18, pendiente V06). Pr
 
 **Estado.** Las entregas A y B están construidas en [`server/`](../../server): ingreso, permisos, pacientes, agenda con
 seña, «Completar turnos», historia, plan, consulta, pendientes y fotos. Se probaron en local con datos ficticios, las
-fotos contra un emulador de R2. Google y WhatsApp siguen siendo diseño. Para probarla: [desarrollo.md](desarrollo.md).
+fotos contra un emulador de R2. Los turnos se copian a Google Calendar; leer de Google y WhatsApp siguen siendo diseño. Para probarla: [desarrollo.md](desarrollo.md).
 
 ## Resumen
 
@@ -36,7 +36,7 @@ fotos contra un emulador de R2. Google y WhatsApp siguen siendo diseño. Para pr
 | Entrega | Incluye | Archivos |
 |---|---|---|
 | A · Piloto de agenda | Organización, equipo, pacientes (ficha administrativa), turnos, bloqueos, «Completar turnos», auditoría | `01` |
-| A+ · Google | Importar, vincular y, al final, escribir en Google | `02` |
+| A+ · Google | Hecho: copiar los turnos en Google. Falta: importar y vincular lo que se escribe allá | `server/migrations/0006` y `02` |
 | B · Consulta | Historia, plan, seguimientos y fotos | `server/migrations/0003` |
 | Propuesto | Consentimiento informado, alergias, lote y complicaciones | `04`, **sin validar con la médica titular** |
 

@@ -18,6 +18,8 @@ tags:
     description: Invitaciones y accesos
   - name: Agenda
     description: Disponibilidad, turnos y otros calendarios
+  - name: Google Calendar
+    description: Copia de los turnos en un calendario propio
   - name: Completar turnos
     description: Vincular reservas y clasificar eventos
   - name: Pacientes
@@ -840,6 +842,177 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/Invalid"
+  /organizations/{orgId}/calendar-connection:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    get:
+      tags:
+        - Google Calendar
+      operationId: getCalendarConnection
+      summary: Conexión de la agenda propia con Google Calendar
+      description: "Permiso: connections.manage."
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarConnectionView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - Google Calendar
+      operationId: finishCalendarConnection
+      summary: Terminar la conexión
+      description: "Permiso: connections.manage. Cambia el código que trae Google por el permiso, crea el calendario y guarda el permiso cifrado. Exige la cookie del intento."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - code
+                - state
+              properties:
+                code:
+                  type: string
+                state:
+                  type: string
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarConnectionView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "503":
+          $ref: "#/components/responses/ProviderUnavailable"
+    patch:
+      tags:
+        - Google Calendar
+      operationId: updateCalendarConnection
+      summary: Cambiar cómo se ven los turnos en Google
+      description: "Permiso: connections.manage. Los eventos ya enviados se actualizan solos."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - profile
+              properties:
+                profile:
+                  $ref: "#/components/schemas/CalendarProfile"
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarConnectionView"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      tags:
+        - Google Calendar
+      operationId: disconnectCalendar
+      summary: Desconectar
+      description: "Permiso: connections.manage. Retira el permiso en Google. Los eventos ya copiados quedan ahí."
+      responses:
+        "204":
+          description: Hecho, sin contenido
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /organizations/{orgId}/calendar-connection/start:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    post:
+      tags:
+        - Google Calendar
+      operationId: startCalendarConnection
+      summary: Empezar la conexión
+      description: "Permiso: connections.manage. Devuelve la dirección de Google y guarda en una cookie HttpOnly el secreto del intento. returnTo es la pantalla /conexion/google-calendar de la app."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - returnTo
+                - profile
+              properties:
+                returnTo:
+                  type: string
+                profile:
+                  $ref: "#/components/schemas/CalendarProfile"
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - url
+                properties:
+                  url:
+                    type: string
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "503":
+          $ref: "#/components/responses/ProviderUnavailable"
+  /organizations/{orgId}/calendar-connection/sync:
+    parameters:
+      - $ref: "#/components/parameters/orgId"
+    post:
+      tags:
+        - Google Calendar
+      operationId: syncCalendar
+      summary: Enviar a Google los turnos pendientes
+      description: "Permiso: appointments.write. Repetirlo no duplica nada. El resultado se ve en sync de cada turno."
+      responses:
+        "204":
+          description: Hecho, sin contenido
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /tasks/calendar-sync:
+    post:
+      tags:
+        - Google Calendar
+      operationId: runCalendarSync
+      summary: Tarea programada de todas las instituciones
+      description: La llama Cloud Scheduler, con un ingreso firmado por Google para su cuenta de servicio.
+      responses:
+        "204":
+          description: Hecho, sin contenido
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /organizations/{orgId}/patients:
     parameters:
       - $ref: "#/components/parameters/orgId"
@@ -2386,6 +2559,52 @@ components:
         - colors
         - fonts
       type: object
+    CalendarProfile:
+      enum:
+        - reduced
+        - private
+      type: string
+    CalendarConnectionView:
+      type: object
+      additionalProperties: false
+      required:
+        - available
+        - hasAgenda
+      properties:
+        available:
+          type: boolean
+          description: Si esta publicación tiene configurado Google Calendar.
+        hasAgenda:
+          type: boolean
+          description: Solo se conecta la agenda propia.
+        connection:
+          type: object
+          additionalProperties: false
+          required:
+            - status
+            - email
+            - calendarName
+            - profile
+            - pending
+            - failing
+          properties:
+            status:
+              enum:
+                - connected
+                - needs_reconnect
+              type: string
+            email:
+              type: string
+            calendarName:
+              type: string
+            profile:
+              $ref: "#/components/schemas/CalendarProfile"
+            pending:
+              type: integer
+            failing:
+              type: boolean
+            lastSyncAt:
+              $ref: "#/components/schemas/Instant"
     CalendarEventView:
       properties:
         allDay:

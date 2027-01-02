@@ -34,9 +34,10 @@ interface AppointmentRow {
   patient_last_name: string | null
   patient_phone: string | null
   service_name: string | null
+  sync?: Appointment['sync'] | null
 }
 
-/** Sin Google conectado no hay nada que sincronizar: `sync` no se informa. */
+/** Sin Google conectado, o si el turno no va a Google, `sync` no se informa. */
 const toAppointment = (r: AppointmentRow): Appointment => ({
   id: r.id,
   organizationId: r.organization_id,
@@ -54,6 +55,7 @@ const toAppointment = (r: AppointmentRow): Appointment => ({
   depositAmountCents: r.deposit_amount_cents ?? undefined,
   depositRecordedAt: r.deposit_recorded_at?.toISOString(),
   attention: r.attention,
+  sync: r.sync ?? undefined,
   version: r.version,
   createdAt: r.created_at.toISOString(),
   updatedAt: r.updated_at.toISOString(),
@@ -77,7 +79,10 @@ const toView = (r: AppointmentRow): AppointmentView => {
 }
 
 const VIEW = `SELECT a.*, p.first_name AS patient_first_name, p.last_name AS patient_last_name,
-    p.phone AS patient_phone, s.name AS service_name
+    p.phone AS patient_phone, s.name AS service_name,
+    (SELECT CASE WHEN bool_or(g.pending AND g.attempts >= 3) THEN 'error' WHEN bool_or(g.pending) THEN 'pending'
+                 WHEN count(*) > 0 THEN 'synced' END
+     FROM google_sync g WHERE g.organization_id = a.organization_id AND g.appointment_id = a.id) AS sync
   FROM appointments a
   LEFT JOIN patients p ON p.organization_id = a.organization_id AND p.id = a.patient_id
   LEFT JOIN services s ON s.organization_id = a.organization_id AND s.id = a.service_id

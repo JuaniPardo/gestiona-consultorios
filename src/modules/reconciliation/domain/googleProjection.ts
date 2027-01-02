@@ -31,7 +31,10 @@ export function ownNotes(description: string): string {
 export type GoogleContent = Pick<GoogleEvent, 'summary' | 'description' | 'start' | 'end' | 'status'>
 
 export interface ProjectionInput {
-  appointment: Appointment
+  appointment: Pick<
+    Appointment,
+    'start' | 'end' | 'attention' | 'confirmation' | 'originalText' | 'origin' | 'professionalId' | 'patientId' | 'serviceId'
+  >
   patient?: Pick<Patient, 'firstName' | 'lastName'>
   /** Descripción actual del evento; sus anotaciones se respetan. */
   currentDescription: string
@@ -53,12 +56,14 @@ export function projectToGoogle(input: ProjectionInput): GoogleContent {
     status: appointment.attention === 'cancelled' ? 'cancelled' : 'confirmed',
   } as const
   const original = appointment.originalText || 'Turno'
-  // Solo un turno completo enriquece el calendario (sección 05, nivel 3).
-  if (!patient || completenessOf(appointment) !== 'complete') return { ...base, summary: original, description: notes }
+  const fromApp = appointment.origin === 'app'
+  // Lo escrito en Google se conserva hasta completar el turno (sección 05, nivel 3). Lo anotado en la app
+  // puede nombrar el tratamiento, así que nunca se copia.
+  if (!fromApp && (!patient || completenessOf(appointment) !== 'complete')) return { ...base, summary: original, description: notes }
 
-  const initial = patient.lastName ? ` ${patient.lastName.charAt(0)}.` : ''
+  const initial = patient?.lastName ? ` ${patient.lastName.charAt(0)}.` : ''
   const summary = {
-    reduced: `${patient.firstName}${initial} · ${CONFIRMATION_LABEL[appointment.confirmation]}`,
+    reduced: patient ? `${patient.firstName}${initial} · ${CONFIRMATION_LABEL[appointment.confirmation]}` : 'Turno reservado',
     private: 'Turno reservado',
     original,
   }[profile]

@@ -93,6 +93,7 @@ const operations = (org: TestOrganization): [string, string, unknown?][] => [
   ['GET', org.path('/follow-ups')],
   ['GET', org.path('/follow-up-assignees')],
   ['PATCH', org.path(`/follow-ups/${visita.outcome.followUpId}`), { action: 'resolve', version: 1 }],
+  ['POST', org.path('/calendar-connection/sync')],
 ]
 const X = '00000000-0000-4000-8000-000000000000'
 /** Todo lo que toca historia, fotos o autorizaciones de una paciente. */
@@ -140,6 +141,11 @@ const ownerOperations = (org: TestOrganization): [string, string, unknown?][] =>
   ['POST', org.path('/team/invitations'), { email: 'intrusa@example.com', roles: ['OWNER'] }],
   ['DELETE', org.path(`/team/invitations/${X}`)],
   ['PATCH', org.path(`/team/members/${colega.membershipId}`), { status: 'suspended' }],
+  ['GET', org.path('/calendar-connection')],
+  ['POST', org.path('/calendar-connection/start'), { returnTo: 'https://app.prueba.test/conexion/google-calendar', profile: 'reduced' }],
+  ['POST', org.path('/calendar-connection'), { code: 'x', state: 'x' }],
+  ['PATCH', org.path('/calendar-connection'), { profile: 'private' }],
+  ['DELETE', org.path('/calendar-connection')],
 ]
 const allOperations = (org: TestOrganization) =>
   [...operations(org), ...clinicalOperations(org), ...doctorOperations(org), ...ownerOperations(org)]

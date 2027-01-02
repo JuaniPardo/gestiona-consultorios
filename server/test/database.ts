@@ -27,7 +27,7 @@ export default async function setup(project: TestProject) {
   }
   await migrate(at())
   // Con los mismos permisos que app_gateway, sin tocar la contraseña de otra base de este servidor.
-  await admin.query(`CREATE ROLE ${name} LOGIN NOINHERIT PASSWORD '${name}' IN ROLE app_api, app_platform`)
+  await admin.query(`CREATE ROLE ${name} LOGIN NOINHERIT PASSWORD '${name}' IN ROLE app_api, app_platform, app_worker`)
   project.provide('adminUrl', at())
   project.provide('apiUrl', at(name))
   return async () => {

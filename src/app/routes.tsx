@@ -11,6 +11,9 @@ import { CapturePage } from '@/modules/photos/pages/CapturePage'
 import { PhotoPage } from '@/modules/photos/pages/PhotoPage'
 import { PhotosPage } from '@/modules/photos/pages/PhotosPage'
 import { ReconciliationPage } from '@/modules/reconciliation/pages/ReconciliationPage'
+import { CalendarPage } from '@/modules/calendar/CalendarPage'
+import { AfterCalendarConsent } from '@/modules/calendar/AfterCalendarConsent'
+import { CALENDAR_RETURN_PATH } from '@/modules/calendar/schemas'
 import { TeamPage } from '@/modules/team/TeamPage'
 import { ErrorState, LoadingState } from '@/shared/states'
 import { GOOGLE_RETURN_PATH } from '@/core/auth/google'
@@ -53,9 +56,11 @@ export function AppRoutes() {
         <Route path="pendientes" element={<PendingPage />} />
         <Route path="mas" element={<MorePage />} />
         <Route path="equipo" element={<TeamPage />} />
+        <Route path="google-calendar" element={<CalendarPage />} />
       </Route>
       <Route path="/instituciones" element={<OrganizationsPage />} />
       <Route path="/plataforma" element={<PlatformPage />} />
+      <Route path={CALENDAR_RETURN_PATH} element={<AfterCalendarConsent home={homePath(session)} />} />
       <Route path={GOOGLE_RETURN_PATH} element={<AfterGoogle session={session} />} />
       <Route path="*" element={<Navigate to={homePath(session)} replace />} />
     </Routes>

@@ -36,6 +36,14 @@ export function MorePage() {
         </Section>
       )}
 
+      {!IS_DEMO && can('connections.manage') && (
+        <Section title="Google Calendar" description="Ver los turnos en el calendario de tu teléfono.">
+          <Button variant="default" component={Link} to={`/o/${organization.slug}/google-calendar`}>
+            Ver la conexión
+          </Button>
+        </Section>
+      )}
+
       {IS_DEMO && <DemoControls />}
 
       <Button variant="subtle" onClick={signOut}>

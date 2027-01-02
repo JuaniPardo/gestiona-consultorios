@@ -66,6 +66,11 @@ describe('evento de Google', () => {
   })
   it('completar no confirma', () => expect(project({ confirmation: 'confirmed' }).summary).toBe('María F. · Confirmada'))
   it('incompleto conserva el título original', () => expect(project({ serviceId: undefined }).summary).toBe('María Botox'))
+  it('lo anotado en la app nunca sale, aunque esté incompleto', () => {
+    expect(project({ origin: 'app', serviceId: undefined }).summary).toBe('María F. · Pendiente')
+    const noPatient = projectToGoogle({ appointment: { ...appointment, origin: 'app', patientId: undefined }, currentDescription: '', link: '/x' })
+    expect(noPatient.summary).toBe('Turno reservado')
+  })
   it('respeta las anotaciones propias y aplicarlo otra vez no cambia nada', () => {
     const once = project({}, 'Llega 10 min tarde')
     expect(ownNotes(once.description)).toBe('Llega 10 min tarde')

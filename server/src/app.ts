@@ -8,6 +8,7 @@ import { HttpProblem, PROBLEM_STATUS } from '@/core/http/problem'
 import { DOUBLE_BOOKING, pgCode } from './db'
 import type { Deps, Env } from './http'
 import { agendaRoutes } from './routes/agenda'
+import { calendarConnectionRoutes, taskRoutes } from './routes/calendarConnection'
 import { clinicalRoutes } from './routes/clinical'
 import { encounterRoutes } from './routes/encounters'
 import { followUpRoutes } from './routes/followUps'
@@ -46,8 +47,10 @@ export function createApp(deps: Deps) {
     return c.json({ status: 'ok' })
   })
   app.route('/api/v1', sessionRoutes(deps))
+  app.route('/api/v1', taskRoutes(deps))
   const modules = [
     agendaRoutes, patientRoutes, reconciliationRoutes, clinicalRoutes, encounterRoutes, followUpRoutes, photoRoutes, teamRoutes,
+    calendarConnectionRoutes,
   ]
   for (const routes of modules) app.route('/api/v1/organizations/:orgId', routes(deps))
   app.all('/api/*', (c) => c.json({ code: 'not_found', message: 'Esta función todavía no está disponible' }, 404))

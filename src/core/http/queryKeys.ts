@@ -15,5 +15,6 @@ export const orgKeys = {
   photoFile: (orgId: string, photoId: string, size: string) => ['org', orgId, 'photo-file', photoId, size] as const,
   capture: (orgId: string, linkId: string) => ['org', orgId, 'capture', linkId] as const,
   catalog: (orgId: string) => ['org', orgId, 'catalog'] as const,
+  calendarConnection: (orgId: string) => ['org', orgId, 'calendar-connection'] as const,
   team: (orgId: string) => ['org', orgId, 'team'] as const,
 }

@@ -5,6 +5,7 @@ import { useOrganization } from '@/core/auth/SessionProvider'
 import { blockingError } from '@/core/http/blockingError'
 import { readDraft, writeDraft } from '@/core/drafts'
 import { dayRange, formatLongDate, isLocalDate, localDateOf, localTimeOf, minutesBetween, overlaps, startOfWeek, today, weekdayOf, type LocalDate } from '@/core/time'
+import { ReconnectNotice } from '@/modules/calendar/ReconnectNotice'
 import { Page } from '@/shared/Page'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/states'
 import { useNow } from '@/shared/useNow'
@@ -40,6 +41,12 @@ export function AgendaPage() {
   useEffect(() => writeDraft(dateKey, date), [dateKey, date])
 
   const [selected, setSelected] = useState<AppointmentView | null>(null)
+  // El enlace del evento de Google abre el turno.
+  const linkedId = params.get('turno')
+  const closeSheet = () => {
+    setSelected(null)
+    if (linkedId) setDate(date)
+  }
   const booking = useBooking()
   const range = useMemo(() => dayRange(startOfWeek(date), tz, 7), [date, tz])
   const appointments = useAppointments(range)
@@ -84,6 +91,7 @@ export function AgendaPage() {
             Disponibilidad
           </Button>
         </Group>
+        <ReconnectNotice />
         <WeekStrip value={date} todayDate={todayDate} counts={counts} onChange={setDate} />
 
         {booking.pending && (
@@ -147,7 +155,7 @@ export function AgendaPage() {
           </EmptyState>
         )}
       </div>
-      <AppointmentSheet appointment={selected} onClose={() => setSelected(null)} onMoved={setDate} />
+      <AppointmentSheet appointment={selected ?? appointments.data?.find((a) => a.id === linkedId) ?? null} onClose={closeSheet} onMoved={setDate} />
     </Page>
   )
 }

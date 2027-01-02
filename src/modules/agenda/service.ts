@@ -74,6 +74,21 @@ export function useRefreshAgenda() {
   }
 }
 
+/**
+ * Envía a Google lo recién guardado, sin hacer esperar a quien guarda. Si falla no se avisa acá: cada turno muestra
+ * su estado y el servidor lo reintenta cada pocos minutos.
+ */
+export function useSendToGoogle() {
+  const { organization } = useOrganization()
+  const client = useQueryClient()
+  return (saved: Pick<AppointmentView, 'sync'> | undefined) => {
+    if (IS_DEMO || saved?.sync !== 'pending') return
+    void request<void>(`/organizations/${organization.id}/calendar-connection/sync`, { method: 'POST' })
+      .then(() => client.invalidateQueries({ queryKey: orgKeys.appointments(organization.id) }))
+      .catch(() => undefined)
+  }
+}
+
 function useAgendaInvalidation() {
   const { organization } = useOrganization()
   const client = useQueryClient()
@@ -90,9 +105,11 @@ function useAgendaInvalidation() {
 export function useCreateAppointment() {
   const { organization } = useOrganization()
   const invalidate = useAgendaInvalidation()
+  const sendToGoogle = useSendToGoogle()
   return useMutation({
     mutationFn: (v: { input: AppointmentInput; idempotencyKey: string }) =>
       agendaApi.create(organization.id, v.input, v.idempotencyKey),
+    onSuccess: sendToGoogle,
     onSettled: invalidate,
   })
 }
@@ -100,8 +117,10 @@ export function useCreateAppointment() {
 export function useUpdateAppointment() {
   const { organization } = useOrganization()
   const invalidate = useAgendaInvalidation()
+  const sendToGoogle = useSendToGoogle()
   return useMutation({
     mutationFn: (v: { id: string; patch: AppointmentPatch }) => agendaApi.update(organization.id, v.id, v.patch),
+    onSuccess: sendToGoogle,
     onSettled: invalidate,
   })
 }
