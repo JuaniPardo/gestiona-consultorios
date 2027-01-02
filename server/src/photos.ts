@@ -4,6 +4,7 @@ import { addMinutes, today } from '@/core/time'
 import type { EncounterContent, EncounterDraftContent } from '@/modules/clinical/types'
 import { patientName } from '@/modules/patients/types'
 import { decisionFor, includesFuture, stateOf } from '@/modules/photos/domain/consent'
+import { instantOfDay } from '@/modules/photos/domain/takenOn'
 import type { decisionSchema, savePhotoSchema } from '@/modules/photos/schemas'
 import type {
   CaptureBlockedDetails, CaptureLink, CaptureSession, DecisionScope, ImageDecision, ImageUse, Photo, PhotoCopy, PhotoRecord,
@@ -364,6 +365,9 @@ export async function savePhoto(access: LinkAccess, storage: Storage | undefined
   if (input.patientId !== link.patientId || input.encounterId !== link.encounterId) {
     throw new HttpProblem('validation', 'La foto no corresponde a esta visita')
   }
+  if (input.takenOn && input.takenOn > today(organization.timezone)) {
+    throw new HttpProblem('validation', 'Esa fecha todavía no llegó', { fields: { takenOn: 'Esa fecha todavía no llegó' } })
+  }
   const bytes = await files.get(incomingKey(link, input.uploadId), MAX_PHOTO_BYTES).catch((error: unknown) => {
     throw error instanceof TooLarge ? new HttpProblem('validation', 'La foto es demasiado pesada. El máximo es 20 MB.') : error
   })
@@ -376,14 +380,15 @@ export async function savePhoto(access: LinkAccess, storage: Storage | undefined
   await getVisit(access, link.encounterId)
   const { rows } = await db.query<PhotoRow>(
     `INSERT INTO clinical.photos (organization_id, patient_id, encounter_id, zone, view, taken_at, content_type, byte_size, sha256, uploaded_by)
-     VALUES ($1, $2, $3, $4, $5, clock_timestamp(), $6, $7, $8, $9) RETURNING *`,
+     VALUES ($1, $2, $3, $4, $5, coalesce($10::timestamptz, clock_timestamp()), $6, $7, $8, $9) RETURNING *`,
     [
       organization.id, patientId, link.encounterId, input.zone, input.view, image.contentType, bytes.length,
       createHash('sha256').update(bytes).digest(), userId,
+      input.takenOn ? instantOfDay(input.takenOn, organization.timezone) : null,
     ],
   )
   const photo = toPhoto(rows[0]!)
-  await audit(access, 'photos.create', { type: 'photo', id: photo.id })
+  await audit(access, 'photos.create', { type: 'photo', id: photo.id }, input.takenOn ? { source: 'gallery', takenOn: input.takenOn } : {})
   // Si algo de esto falla, tampoco queda la fila: nunca hay una foto sin archivo en la galería.
   await files.put(keyOf(photo, 'original'), bytes, image.contentType)
   await files.put(keyOf(photo, 'miniatura'), image.thumbnail, 'image/jpeg')

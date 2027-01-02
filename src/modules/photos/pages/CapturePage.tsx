@@ -1,5 +1,5 @@
-import { Alert, Button, FileButton, NativeSelect, Progress, Text, Title } from '@mantine/core'
-import { Camera, Check, RotateCcw } from 'lucide-react'
+import { Alert, Button, FileButton, NativeSelect, Progress, Text, TextInput, Title } from '@mantine/core'
+import { Camera, Check, Images, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useOrganization } from '@/core/auth/SessionProvider'
@@ -16,6 +16,7 @@ import { DemoNotice } from '../components/DemoNotice'
 import classes from '../components/photos.module.css'
 import { CAPTURE_LOOK, paletteOf, renderIllustration } from '../domain/illustration'
 import { photoLabel, VIEW_LABELS, visitTitle, ZONE_LABELS } from '../domain/labels'
+import { readTakenOn } from '../domain/takenOn'
 import { useCaptureSession, useConfirmCapture, useObjectUrl, useUploadPhoto } from '../service'
 import { PHOTO_VIEWS, PHOTO_ZONES, type CaptureBlockedDetails, type CaptureSession, type PhotoView, type PhotoZone } from '../types'
 
@@ -102,6 +103,9 @@ function Confirm({ session, expired, onConfirmed }: { session: CaptureSession; e
   )
 }
 
+/** JPG primero: así el iPhone convierte su formato propio. */
+const ACCEPT = 'image/jpeg,image/png,image/webp'
+
 const randomVariant = () => Math.floor(Math.random() * 1000)
 
 function Shooting({ session, onExpired }: { session: CaptureSession; onExpired: () => void }) {
@@ -110,7 +114,8 @@ function Shooting({ session, onExpired }: { session: CaptureSession; onExpired: 
   const upload = useUploadPhoto(link.id)
   const [zone, setZone] = useState<PhotoZone>('full_face')
   const [view, setView] = useState<PhotoView>('front')
-  const [shot, setShot] = useState<{ variant: number; file?: File; key: string } | null>(null)
+  // `gallery`: la foto pudo sacarse otro día, así que hace falta la fecha. `found`: la trae la propia foto.
+  const [shot, setShot] = useState<{ variant: number; file?: File; key: string; gallery?: { takenOn: string; found: boolean } } | null>(null)
   const [saved, setSaved] = useState('')
   const [liveVariant] = useState(randomVariant)
 
@@ -121,10 +126,20 @@ function Shooting({ session, onExpired }: { session: CaptureSession; onExpired: 
     ? `data:image/svg+xml,${encodeURIComponent(renderIllustration({ zone, view, ...CAPTURE_LOOK, palette: paletteOf(link.patientId), variant: shot?.variant ?? liveVariant }))}`
     : preview
 
-  const take = (file?: File) => {
+  const tz = organization.timezone
+  const visitDay = localDateOf(visit.occurredAt, tz)
+  const takenOn = shot?.gallery?.takenOn
+  const future = Boolean(takenOn && takenOn > today(tz))
+
+  const take = (file?: File, gallery?: { takenOn: string; found: boolean }) => {
     upload.reset()
     setSaved('')
-    setShot({ variant: randomVariant(), file, key: newId() })
+    setShot({ variant: randomVariant(), file, key: newId(), gallery })
+  }
+  const pick = async (file: File) => {
+    const day = await readTakenOn(file)
+    const found = day !== undefined && day <= today(tz)
+    take(file, { takenOn: found ? day : '', found })
   }
   const save = () => {
     if (!shot) return
@@ -132,7 +147,7 @@ function Shooting({ session, onExpired }: { session: CaptureSession; onExpired: 
       {
         input: {
           patientId: link.patientId, encounterId: link.encounterId, zone, view,
-          ...(shot.file ? { file: shot.file } : { variant: shot.variant }),
+          ...(shot.file ? { file: shot.file, takenOn: shot.gallery?.takenOn } : { variant: shot.variant }),
         },
         idempotencyKey: shot.key,
       },
@@ -175,6 +190,23 @@ function Shooting({ session, onExpired }: { session: CaptureSession; onExpired: 
         </div>
       )}
 
+      {shot?.gallery && (
+        <>
+          <TextInput
+            type="date" label="¿Qué día se sacó?" required max={today(tz)} value={shot.gallery.takenOn}
+            disabled={upload.isPending || uncertain}
+            description={shot.gallery.found ? 'Viene de la foto. Corregila si no es.' : 'Esta foto no trae la fecha. Hace falta para comparar antes y después.'}
+            error={future ? 'Esa fecha todavía no llegó' : undefined}
+            onChange={(e) => setShot({ ...shot, gallery: { ...shot.gallery!, takenOn: e.currentTarget.value } })}
+          />
+          {takenOn && !future && takenOn !== visitDay && (
+            <Alert color="warning">
+              No es el día de la visita. Queda en la visita del {formatHistoryInstant(visit.occurredAt, tz).toLowerCase()}, con la fecha en que se sacó.
+            </Alert>
+          )}
+        </>
+      )}
+
       {upload.isPending && (
         <div role="status">
           <Text mb="xs">Enviando…</Text>
@@ -203,9 +235,9 @@ function Shooting({ session, onExpired }: { session: CaptureSession; onExpired: 
               setShot(null)
             }}
           >
-            Repetir
+            {shot.gallery ? 'Elegir otra' : 'Repetir'}
           </Button>
-          <Button size="lg" loading={upload.isPending} onClick={save}>
+          <Button size="lg" loading={upload.isPending} disabled={Boolean(shot.gallery) && (!takenOn || future)} onClick={save}>
             {upload.error ? 'Reintentar' : 'Guardar'}
           </Button>
         </div>
@@ -214,14 +246,23 @@ function Shooting({ session, onExpired }: { session: CaptureSession; onExpired: 
           Sacar foto
         </Button>
       ) : (
-        // Abre la cámara del celular. Pedir JPG hace que el iPhone convierta su formato propio.
-        <FileButton accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(file) => file && take(file)}>
-          {(props) => (
-            <Button {...props} size="lg" leftSection={<Camera size={20} aria-hidden />}>
-              Sacar foto
-            </Button>
-          )}
-        </FileButton>
+        <>
+          {/* `capture` abre la cámara directo; sin eso, el celular ofrece la galería. */}
+          <FileButton accept={ACCEPT} capture="environment" onChange={(file) => file && take(file)}>
+            {(props) => (
+              <Button {...props} size="lg" leftSection={<Camera size={20} aria-hidden />}>
+                Sacar foto
+              </Button>
+            )}
+          </FileButton>
+          <FileButton accept={ACCEPT} onChange={(file) => file && void pick(file)}>
+            {(props) => (
+              <Button {...props} size="lg" variant="default" leftSection={<Images size={20} aria-hidden />}>
+                Elegir de la galería
+              </Button>
+            )}
+          </FileButton>
+        </>
       )}
 
       <Text c="dimmed">

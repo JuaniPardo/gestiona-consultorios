@@ -84,11 +84,22 @@ test('la médica registra la consulta y fotografía desde el celular; recepción
   await phone.getByRole('button', { name: 'Sí, es María Fernández' }).click()
   await expect(phone.getByText(/simulada|demo/i)).toHaveCount(0)
   await phone.getByLabel('Zona').selectOption('lips')
-  await phone.locator('input[type=file]').setInputFiles({ name: 'toma.jpg', mimeType: 'image/jpeg', buffer: await drawing(phone) })
+  await phone.locator('input[type=file][capture]').setInputFiles({ name: 'toma.jpg', mimeType: 'image/jpeg', buffer: await drawing(phone) })
   await expect(phone.getByRole('img', { name: 'Toma sin guardar: Labios, de frente' })).toBeVisible()
   await phone.getByRole('button', { name: 'Guardar' }).click()
   await expect(phone.getByText('Guardada en la visita: Labios, de frente')).toBeVisible()
   await expect(sheet(desk).getByText('Llegó 1 foto')).toBeVisible()
+
+  // De la galería, sin fecha propia: no se guarda hasta ponerla.
+  await phone.getByLabel('Zona').selectOption('neck')
+  await phone.locator('input[type=file]:not([capture])').setInputFiles({ name: 'vieja.jpg', mimeType: 'image/jpeg', buffer: await drawing(phone) })
+  await expect(phone.getByText('Esta foto no trae la fecha.')).toBeVisible()
+  await expect(phone.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+  await phone.getByLabel('¿Qué día se sacó?').fill('2026-10-05')
+  await expect(phone.getByText('No es el día de la visita.')).toBeVisible()
+  await phone.getByRole('button', { name: 'Guardar' }).click()
+  await expect(phone.getByText('Guardada en la visita: Cuello, de frente')).toBeVisible()
+  await expect(sheet(desk).getByText('Llegaron 2 fotos')).toBeVisible()
   await sheet(desk).getByRole('button', { name: 'Listo' }).click()
 
   await desk.goBack()

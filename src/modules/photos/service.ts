@@ -4,6 +4,7 @@ import { useOrganization } from '@/core/auth/SessionProvider'
 import { ApiError, isApiError, request, requestFile, transfer } from '@/core/http/client'
 import { orgKeys } from '@/core/http/queryKeys'
 import { IS_DEMO } from '@/core/mode'
+import type { LocalDate } from '@/core/time'
 import type { CaptureInput, DecisionInput } from './schemas'
 import type {
   CaptureLink, CaptureSession, ImageDecision, ImageUse, Photo, PhotoCopy, PhotoRecord, PhotoUpload, SignedUrl,
@@ -21,8 +22,8 @@ async function privateImage(path: string, signal?: AbortSignal): Promise<Blob> {
   return (await transfer(url, { signal })).blob()
 }
 
-/** Una toma: la foto del celular o, en la demo, qué ilustración dibujar. */
-export type Shot = Omit<CaptureInput, 'variant'> & ({ variant: number } | { file: File })
+/** Una toma: la foto del celular o, en la demo, qué ilustración dibujar. `takenOn`, si salió de la galería. */
+export type Shot = Omit<CaptureInput, 'variant'> & ({ variant: number } | { file: File; takenOn?: LocalDate })
 
 const MAX_PHOTO_BYTES = 20 * 1024 * 1024
 /** Lo que ya subió cada toma: reintentar no vuelve a mandar la imagen. */
