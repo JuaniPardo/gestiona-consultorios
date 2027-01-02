@@ -135,7 +135,14 @@ const doctorOperations = (org: TestOrganization): [string, string, unknown?][] =
     patientId: paciente.id, encounterId: visita.id, zone: 'lips', view: 'front', uploadId: X,
   }],
 ]
-const allOperations = (org: TestOrganization) => [...operations(org), ...clinicalOperations(org), ...doctorOperations(org)]
+const ownerOperations = (org: TestOrganization): [string, string, unknown?][] => [
+  ['GET', org.path('/team')],
+  ['POST', org.path('/team/invitations'), { email: 'intrusa@example.com', roles: ['OWNER'] }],
+  ['DELETE', org.path(`/team/invitations/${X}`)],
+  ['PATCH', org.path(`/team/members/${colega.membershipId}`), { status: 'suspended' }],
+]
+const allOperations = (org: TestOrganization) =>
+  [...operations(org), ...clinicalOperations(org), ...doctorOperations(org), ...ownerOperations(org)]
 const attempt = (token: string | undefined, [method, path, body]: [string, string, unknown?]) =>
   call(method, path, { token, body, key: method === 'POST' ? newKey() : undefined })
 

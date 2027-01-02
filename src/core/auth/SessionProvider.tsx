@@ -7,8 +7,10 @@ import type { Organization } from '../organization/types'
 import { canIn, type Permission } from './permissions'
 import type { Membership, Session } from './types'
 
-/** En la demo se elige una cuenta; con la API real se ingresa con correo y contraseña. */
-export type Credentials = { userId: string } | { email: string; password: string }
+/** En la demo se elige una cuenta; con la API real se ingresa con correo y contraseña, o con el código que trae Google. */
+export type Credentials = { userId: string } | { email: string; password: string } | { code: string }
+
+const loginPath = (credentials: Credentials) => (IS_DEMO ? '/session' : 'code' in credentials ? '/auth/google' : '/auth/login')
 
 interface SessionContextValue {
   session: Session | null
@@ -68,7 +70,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(
     async (credentials: Credentials) => {
-      const result = await request<{ token: string; session: Session }>(IS_DEMO ? '/session' : '/auth/login', {
+      const result = await request<{ token: string; session: Session }>(loginPath(credentials), {
         method: 'POST',
         body: credentials,
       })

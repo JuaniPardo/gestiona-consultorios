@@ -140,7 +140,8 @@ export async function listProfessionals({ db, organization }: Access, id?: strin
      FROM professionals p
      LEFT JOIN memberships m ON m.organization_id = p.organization_id AND m.id = p.membership_id
      WHERE p.organization_id = $1 AND p.active AND ($2::uuid IS NULL OR p.id = $2)
-     ORDER BY p.display_name, p.id`,
+     -- Por antigüedad: recepción abre la agenda de la primera, y sumar a alguien no se la cambia.
+     ORDER BY m.created_at NULLS FIRST, p.display_name, p.id`,
     [organization.id, id ?? null],
   )
   return rows.map((r) => ({

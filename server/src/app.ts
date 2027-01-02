@@ -15,6 +15,7 @@ import { patientRoutes } from './routes/patients'
 import { photoRoutes } from './routes/photos'
 import { reconciliationRoutes } from './routes/reconciliation'
 import { sessionRoutes } from './routes/session'
+import { teamRoutes } from './routes/team'
 
 const log = (entry: Record<string, unknown>) => console.log(JSON.stringify(entry))
 
@@ -46,7 +47,7 @@ export function createApp(deps: Deps) {
   })
   app.route('/api/v1', sessionRoutes(deps))
   const modules = [
-    agendaRoutes, patientRoutes, reconciliationRoutes, clinicalRoutes, encounterRoutes, followUpRoutes, photoRoutes,
+    agendaRoutes, patientRoutes, reconciliationRoutes, clinicalRoutes, encounterRoutes, followUpRoutes, photoRoutes, teamRoutes,
   ]
   for (const routes of modules) app.route('/api/v1/organizations/:orgId', routes(deps))
   app.all('/api/*', (c) => c.json({ code: 'not_found', message: 'Esta función todavía no está disponible' }, 404))

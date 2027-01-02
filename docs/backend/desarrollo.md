@@ -35,7 +35,7 @@ Cuentas de ejemplo, todas con la contraseña `AUTH_LOCAL_PASSWORD`: `patricia@co
 | Comando | Qué prueba |
 |---|---|
 | `npm run test:api` | Accesos denegados entre roles e instituciones, también a historia, originales y miniaturas, direcciones vencidas, doble reserva simultánea, seña, reintentos e ingreso. Compara cada respuesta con `openapi.yaml`. Usa `TEST_DATABASE_URL`, crea su propia base y necesita `storage:local` en marcha |
-| `npm run test:e2e:api` | Dos personas en dos equipos con los mismos datos, y una consulta con fotos desde el celular. Con la base recién cargada |
+| `npm run test:e2e:api` | Invitar y entrar con Google, contra un Supabase falso. Dos personas en dos equipos con los mismos datos, y una consulta con fotos desde el celular. Con la base recién cargada |
 | `bash docs/backend/sql/probar.sh` | Las reglas de la base, también las de entregas futuras |
 
 ## Configuración
@@ -61,7 +61,7 @@ Cuentas de ejemplo, todas con la contraseña `AUTH_LOCAL_PASSWORD`: `patricia@co
   recibe `slot_taken`.
 - **Ingreso.** El navegador habla solo con la API. Lo que renueva la sesión va en una cookie que la página no puede leer. Los
   permisos se leen de la base en cada pedido, nunca del ingreso: suspender a alguien rige en el pedido siguiente.
-- **Proveedor de acceso reemplazable.** `auth/provider.ts` tiene cuatro operaciones. El de Supabase se probó contra su
+- **Proveedor de acceso reemplazable.** `auth/provider.ts` tiene cuatro operaciones, y el ingreso con Google aparte. El de Supabase se probó contra su
   servidor de código abierto corriendo en local; falta repetirlo en un proyecto real.
 - **Registros.** Ruta sin valores, estado y duración. Sin nombres, identificadores ni búsquedas.
 - **Migraciones.** Un archivo aplicado no se edita: el siguiente cambio va en uno nuevo. Funcionan sin superusuario.
@@ -96,6 +96,38 @@ Dato administrativo y opcional: la ve todo el equipo y la cambian titulares y m�
 clínicas ni usa R2. El navegador la recorta y achica antes de subirla, y la base guarda una sola miniatura de 160 × 160 en
 `patient_avatars`. La búsqueda devuelve `avatarId` y las imágenes se piden después, todas juntas: si tardan o fallan, quedan las
 iniciales.
+
+## Ingreso con Google
+
+La persona titular invita por correo en Más → Equipo, y la invitada entra con «Continuar con Google». Solo entra un correo
+invitado, o que ya tiene cuenta. La invitación vale 14 días y la app no envía ningún correo: hay que avisarle.
+
+- **Recorrido.** La API arma la dirección, la persona elige su cuenta y vuelve a `/ingreso/google` con un código de un solo
+  uso. La API lo cambia por el ingreso de siempre. El código no sirve en otro navegador.
+- **Alta.** `accept_invitations_for_email` crea la cuenta, la membresía y los roles. A una médica le crea su agenda, con el horario de
+  otra profesional del consultorio.
+- **Secreto de Google.** Queda en Supabase. Ni la API ni el repositorio lo conocen.
+- **Cuentas con contraseña.** Siguen funcionando.
+- **Pruebas.** `e2e-api/supabase-falso.ts` hace de Supabase y Google. Falta repetirlas con los servicios reales y en un iPhone con la app
+  instalada.
+
+### Activarlo
+
+No hay variables que configurar: el botón aparece solo, en un minuto, cuando Supabase lo tiene activado.
+
+1. En Google Cloud, *Google Auth Platform*: completar nombre y correo de contacto, con público *External*. Crear un cliente
+   *Web application* con esta dirección de retorno autorizada: `https://<proyecto>.supabase.co/auth/v1/callback`.
+2. En Supabase, *Authentication → Providers → Google*: activar y pegar el identificador y el secreto del cliente.
+3. En Supabase, *Authentication → URL Configuration*: poner la dirección de la app en *Site URL* y agregar
+   `https://<dirección de la app>/ingreso/google` en *Redirect URLs*.
+
+Se pide solo nombre y correo. Con esos datos Google no exige verificación ni lista de personas de prueba.
+
+### Cuando llegue Google Calendar
+
+Ingresar no da acceso al calendario. Conectarlo va a ser un permiso aparte, que la titular acepta una vez desde la app y la API
+guarda cifrado para sincronizar sin que esté conectada. Puede usar el mismo cliente de Google, con otra dirección de retorno.
+Así, entrar con una cuenta y sincronizar el calendario de otra es posible, y quitar uno no rompe el otro.
 
 ## Contenedor
 
@@ -133,6 +165,6 @@ git clone https://github.com/JuaniPardo/gestiona-consultorios.git && bash gestio
 - Validar con la médica titular alergias, consentimiento informado, lote y complicaciones. No están en la app.
 - Probar la cámara en un iPhone real contra R2.
 - Segundo factor para titulares y médicos, recuperar la contraseña y cierre por inactividad.
-- Pantallas para invitar y suspender al equipo, y para horarios y catálogo. Hoy se cargan en la base.
+- Pantallas para cambiar los roles de alguien que ya entró, y para horarios y catálogo. Hoy se cargan en la base.
 - Limpieza de claves de reintento vencidas: se guardan, pero nada las borra.
 - Repetir las pruebas en el proveedor elegido, restaurar una copia y revisar los [controles previos](04-backend-y-alojamiento.md#antes-del-primer-dato-real).

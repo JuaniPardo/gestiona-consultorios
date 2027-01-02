@@ -65,6 +65,9 @@ registro. Esta política debe confirmarla la médica titular antes de sumar otra
 |---|---|
 | El titular se asigna `DOCTOR` | La base lo rechaza: nadie cambia sus propios roles |
 | Alguien acepta una invitación que emitió | Rechazado; además el correo debe coincidir |
+| Entra con Google una cuenta que nadie invitó | 403, y no queda registrada en la app |
+| Se usa una invitación vencida, cancelada, o de quien ya no es titular | Rechazada |
+| Un titular se suspende a sí mismo | Rechazado: siempre queda alguien que administre |
 | El super admin consulta pacientes | Su usuario de base no tiene permiso sobre esas tablas |
 | Recepción abre una foto por enlace directo | La API verifica rol y relación antes de entregar una dirección, que vence en un minuto |
 | Alguien pide un recurso de otra institución | Responde igual que si no existiera |

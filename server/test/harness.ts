@@ -4,6 +4,7 @@ import sharp from 'sharp'
 import { afterAll, inject } from 'vitest'
 import { createApp } from '../src/app'
 import { localIdentity, localSubject } from '../src/auth/local'
+import type { IdentityProvider } from '../src/auth/provider'
 import { createPool } from '../src/db'
 import { createStorage } from '../src/storage'
 import { assertContract } from './contract'
@@ -32,13 +33,17 @@ export interface Reply<T = any> {
   cookie: string | null
 }
 
+interface CallOptions {
+  token?: string
+  body?: unknown
+  key?: string
+  cookie?: string
+  ip?: string
+}
+
 /** Hace un pedido y comprueba que la respuesta cumpla el contrato. */
-export async function call<T = any>(
-  method: string,
-  path: string,
-  options: { token?: string; body?: unknown; key?: string; cookie?: string; ip?: string } = {},
-): Promise<Reply<T>> {
-  const response = await app.request(`/api/v1${path}`, {
+const caller = (target: typeof app) => async <T = any>(method: string, path: string, options: CallOptions = {}): Promise<Reply<T>> => {
+  const response = await target.request(`/api/v1${path}`, {
     method,
     headers: {
       'x-prueba-ip': options.ip ?? '10.0.0.1',
@@ -54,6 +59,9 @@ export async function call<T = any>(
   assertContract(method, path.split('?')[0]!, response.status, body)
   return { status: response.status, body, cookie: response.headers.get('set-cookie') }
 }
+export const call = caller(app)
+/** La misma API y la misma base con otro proveedor de acceso. */
+export const withIdentity = (other: IdentityProvider) => caller(createApp({ pool, identity: other, config }))
 
 export type Role = 'OWNER' | 'DOCTOR' | 'RECEPTIONIST'
 
