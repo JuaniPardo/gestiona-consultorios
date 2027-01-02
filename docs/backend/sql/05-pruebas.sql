@@ -123,15 +123,25 @@ SELECT t.ok('completo no implica confirmado', completeness = 'complete' AND conf
   FROM appointments WHERE id = t.id('a1');
 SELECT t.fails('el texto original no se pisa', '23514', $$
   UPDATE app.appointments SET original_text = 'otro' WHERE id = t.id('a1')$$, 'immutable');
+SELECT t.fails('señar exige registrar cuándo', '23514', $$
+  UPDATE app.appointments SET deposit = 'received' WHERE id = t.id('a1')$$, 'deposit_has_record');
+UPDATE appointments SET deposit = 'received', deposit_recorded_at = now(), deposit_recorded_by = t.id('titular')
+  WHERE id = t.id('a1');
+SELECT t.ok('señar no confirma asistencia', deposit = 'received' AND confirmation = 'not_requested')
+  FROM appointments WHERE id = t.id('a1');
+SELECT t.fails('un bloqueo no lleva seña', '23514', $$
+  INSERT INTO app.appointments (organization_id, kind, professional_id, starts_at, ends_at, deposit, deposit_recorded_at)
+  VALUES (t.id('corvera'), 'block', t.id('p_titular'), '2027-01-07 09:00-04', '2027-01-07 10:00-04', 'received', now())$$, 'block_has_no_patient');
 UPDATE appointments SET confirmation = 'confirmed', confirmed_schedule_version = schedule_version WHERE id = t.id('a1');
 UPDATE appointments SET starts_at = '2027-01-05 09:00-04', ends_at = '2027-01-05 10:00-04' WHERE id = t.id('a1');
 SELECT t.ok('mover exige reconfirmar y conserva paciente',
-  confirmed_schedule_version <> schedule_version AND patient_id = t.id('maria_f') AND version = 5)
+  confirmed_schedule_version <> schedule_version AND patient_id = t.id('maria_f') AND version = 6)
   FROM appointments WHERE id = t.id('a1');
 SELECT t.touches_nothing('una versión vieja no pisa cambios', $$
   UPDATE app.appointments SET admin_note = 'x' WHERE id = t.id('a1') AND version = 1$$);
 UPDATE appointments SET patient_id = t.id('maria_g') WHERE id = t.id('a1');
-SELECT t.ok('cambiar la paciente borra la confirmación', confirmation = 'not_requested') FROM appointments WHERE id = t.id('a1');
+SELECT t.ok('mover y cambiar la paciente borra la confirmación, no la seña',
+  confirmation = 'not_requested' AND deposit = 'received') FROM appointments WHERE id = t.id('a1');
 UPDATE appointments SET patient_id = t.id('maria_f') WHERE id = t.id('a1');
 SELECT t.fails('no se borran turnos', '42501', $$DELETE FROM app.appointments$$);
 

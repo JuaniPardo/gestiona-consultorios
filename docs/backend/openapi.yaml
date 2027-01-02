@@ -137,10 +137,11 @@ paths:
     patch:
       tags: [Agenda]
       operationId: updateAppointment
-      summary: Mover, cambiar duración, reclasificar o anotar
+      summary: Mover, cambiar duración, reclasificar, anotar o registrar la seña
       description: >-
         Permiso appointments.write. Cambiar el horario conserva paciente y servicio; si estaba
-        confirmado, needsReconfirmation pasa a true.
+        confirmado, needsReconfirmation pasa a true. La seña se conserva y no cambia la confirmación;
+        enviarla en un bloqueo responde 422.
       parameters: [{ $ref: '#/components/parameters/IfMatch' }]
       requestBody:
         required: true
@@ -498,6 +499,10 @@ components:
   schemas:
     Completeness: { type: string, enum: [basic, identified, complete] }
     ConfirmationStatus: { type: string, enum: [not_requested, pending, confirmed, declined] }
+    DepositStatus:
+      type: string
+      description: pending es «Sin seña»; received es «Señado».
+      enum: [pending, received]
     AttendanceStatus:
       type: string
       enum: [scheduled, waiting, in_consultation, attended, no_show, cancelled]
@@ -596,7 +601,8 @@ components:
       type: object
       required:
         [id, number, version, kind, professional, startsAt, endsAt, originalText, adminNote, patient,
-         service, completeness, confirmation, needsReconfirmation, attendance, sync, origin, overlapReview]
+         service, completeness, confirmation, needsReconfirmation, deposit,
+         attendance, sync, origin, overlapReview]
       properties:
         id: { type: string, format: uuid }
         number: { type: integer }
@@ -616,6 +622,9 @@ components:
           oneOf: [{ $ref: '#/components/schemas/Completeness' }, { type: 'null' }]
         confirmation: { $ref: '#/components/schemas/ConfirmationStatus' }
         needsReconfirmation: { type: boolean, description: Confirmó un horario que después cambió. }
+        deposit:
+          description: null en los bloqueos.
+          oneOf: [{ $ref: '#/components/schemas/DepositStatus' }, { type: 'null' }]
         attendance: { $ref: '#/components/schemas/AttendanceStatus' }
         sync: { $ref: '#/components/schemas/SyncStatus' }
         origin: { type: string, enum: [app, google] }
@@ -635,6 +644,7 @@ components:
         adminNote: { type: string, maxLength: 1000 }
         patientId: { type: string, format: uuid }
         serviceId: { type: string, format: uuid }
+        deposit: { $ref: '#/components/schemas/DepositStatus', description: Por defecto pending. No se admite en bloqueos. }
         acknowledgedWarnings: { type: array, items: { type: string } }
 
     AppointmentChanges:
@@ -647,6 +657,7 @@ components:
         startsAt: { type: string, format: date-time }
         endsAt: { type: string, format: date-time }
         adminNote: { type: [string, 'null'], maxLength: 1000 }
+        deposit: { $ref: '#/components/schemas/DepositStatus' }
         acknowledgedWarnings: { type: array, items: { type: string } }
 
     Completion:

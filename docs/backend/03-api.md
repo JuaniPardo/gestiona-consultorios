@@ -13,7 +13,7 @@ Salvo `/me`, todas empiezan con `/api/v1/organizations/{organizationId}`.
 | `GET /availability` | Huecos libres y advertencias |
 | `GET /appointments` | Agenda por período y lista de «Completar turnos» |
 | `POST /appointments` | Reserva rápida, completa o bloqueo |
-| `GET` `PATCH /appointments/{id}` | Ver, mover, cambiar duración o anotar |
+| `GET` `PATCH /appointments/{id}` | Ver, mover, cambiar duración, anotar o registrar la seña |
 | `POST /appointments/{id}/complete` | Vincular o crear paciente y validar servicio |
 | `POST /appointments/{id}/unlink` | Deshacer esa vinculación |
 | `PUT /appointments/{id}/confirmation` | Registrar la respuesta de la paciente |

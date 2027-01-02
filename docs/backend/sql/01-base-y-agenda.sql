@@ -36,6 +36,8 @@ CREATE TYPE completeness        AS ENUM ('basic', 'identified', 'complete');
 CREATE TYPE confirmation_status AS ENUM ('not_requested', 'pending', 'confirmed', 'declined');
 CREATE TYPE attendance_status   AS ENUM
   ('scheduled', 'waiting', 'in_consultation', 'attended', 'no_show', 'cancelled');
+-- «Sin seña» y «Señado». No dice nada sobre monto ni medio de pago.
+CREATE TYPE deposit_status      AS ENUM ('pending', 'received');
 CREATE TYPE contact_permission  AS ENUM ('unknown', 'granted', 'denied');
 
 -- ───────────────────────── Identidad global ─────────────────────────
@@ -304,6 +306,9 @@ CREATE TABLE appointments (
   confirmed_schedule_version integer,           -- qué horario confirmó la paciente
   attendance      attendance_status NOT NULL DEFAULT 'scheduled',
   cancel_reason   text,
+  deposit         deposit_status NOT NULL DEFAULT 'pending',
+  deposit_recorded_at timestamptz,              -- cuándo se marcó como señado
+  deposit_recorded_by uuid REFERENCES users,
   origin          booking_origin NOT NULL DEFAULT 'app',
   -- Solo para reservas importadas que llegan encimadas: se guardan y quedan en revisión.
   overlap_review  boolean NOT NULL DEFAULT false,
@@ -320,11 +325,14 @@ CREATE TABLE appointments (
   FOREIGN KEY (organization_id, service_id)      REFERENCES services,
   CONSTRAINT block_has_no_patient CHECK
     (kind = 'appointment' OR (patient_id IS NULL AND service_id IS NULL
-                              AND completed_at IS NULL AND confirmation = 'not_requested')),
+                              AND completed_at IS NULL AND confirmation = 'not_requested'
+                              AND deposit = 'pending')),
   CONSTRAINT complete_has_data CHECK
     (completed_at IS NULL OR (patient_id IS NOT NULL AND service_id IS NOT NULL)),
   CONSTRAINT confirmed_has_version CHECK
     (confirmation <> 'confirmed' OR confirmed_schedule_version IS NOT NULL),
+  CONSTRAINT deposit_has_record CHECK
+    ((deposit = 'received') = (deposit_recorded_at IS NOT NULL)),
   CONSTRAINT no_double_booking EXCLUDE USING gist (
     organization_id WITH =, professional_id WITH =,
     tstzrange(starts_at, ends_at, '[)') WITH &&)

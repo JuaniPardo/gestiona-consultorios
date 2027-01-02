@@ -48,8 +48,8 @@ Archivos, caché, exportaciones y tareas también llevan la organización en su 
 **Bloqueos y turnos comparten tabla** para que la base impida encimarlos. La restricción compara profesional e
 intervalo; los contiguos sí entran.
 
-**Los cuatro estados son independientes:** completitud, confirmación, atención y sincronización. La completitud
-se calcula; completar un turno nunca lo confirma.
+**Los estados son independientes:** completitud, confirmación, atención, sincronización y seña. La completitud
+se calcula; completar o señar un turno nunca lo confirma.
 
 | Regla de la guía | Cómo la aplica la base |
 |---|---|
@@ -63,6 +63,14 @@ se calcula; completar un turno nunca lo confirma.
 
 **Reservas de Google encimadas.** Rechazarlas perdería información y aceptarlas habilitaría dobles reservas. Se
 guardan con `overlap_review` y quedan pendientes de resolver. Solo la importación puede poner esa marca.
+
+**Seña.** El consultorio reserva con seña, así que cada turno registra «Sin seña» o «Señado», cuándo se marcó y quién
+lo hizo. «Sin seña» es el valor inicial, también para lo importado de Google: significa que nadie la registró. La seña
+se conserva al mover, completar, cambiar la paciente o cancelar, y se puede corregir. No se deduce del texto ni se
+envía a Google.
+
+**Propuesto, sin confirmar:** monto, medio de pago, devolución, y qué pasa con una reserva que no se seña (por
+ejemplo, un plazo para liberar el horario). El diseño de hoy no lo incluye ni bloquea nada por falta de seña.
 
 **Profesional provisorio.** La reserva rápida toma a la profesional del calendario o de la pantalla abierta. Se
 valida al completar el turno.
@@ -116,6 +124,6 @@ Está en [04-propuesto-sin-validar.sql](sql/04-propuesto-sin-validar.sql), apart
 
 ## Cómo probarlo
 
-`sql/probar.sh` crea una base temporal, aplica los archivos, ejecuta 53 comprobaciones y la borra. Requiere un
+`sql/probar.sh` crea una base temporal, aplica los archivos, ejecuta 56 comprobaciones y la borra. Requiere un
 PostgreSQL 16 **local de prueba** con `psql` y un superusuario. Se ejecutó completo en PostgreSQL 16; falta repetirlo
 en el proveedor elegido y probar pedidos simultáneos y volumen.
