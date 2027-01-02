@@ -419,9 +419,11 @@ function Content({ initial, onClose, onMoved }: { initial: AppointmentView; onCl
       {current.patientId && can('clinical_records.write') && !cancelled && current.attention !== 'no_show' && date <= today(tz) && (
         <StartEncounterButton patientId={current.patientId} appointmentId={current.id} />
       )}
-      <Text size="sm" c="dimmed">
-        {SYNC_LABELS[current.sync]}
-      </Text>
+      {current.sync && (
+        <Text size="sm" c="dimmed">
+          {SYNC_LABELS[current.sync]}
+        </Text>
+      )}
 
       {mode === 'cancel' && (
         <Alert color="danger" title="¿Cancelar este turno?">

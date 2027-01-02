@@ -1,7 +1,10 @@
-# Diseño del backend
+# Backend
 
-Propuesta para la etapa P0 de la guía de producto (secciones 06 a 13, 17 y 18, pendiente V06).
-Es diseño: no hay servicios creados ni código de producción. Precios consultados el 1 de enero de 2027.
+Etapa P0 de la guía de producto (secciones 06 a 13, 17 y 18, pendiente V06). Precios consultados el 1 de enero de 2027.
+
+**Estado.** La entrega A está construida en [`server/`](../../server): ingreso, organizaciones, permisos, pacientes, agenda
+con seña y «Completar turnos». Corre en local con datos ficticios; no hay servicios contratados ni creados. Historia,
+fotos, Google y WhatsApp siguen siendo diseño. Para probarla: [desarrollo.md](desarrollo.md).
 
 ## Resumen
 
@@ -11,7 +14,8 @@ Es diseño: no hay servicios creados ni código de producción. Precios consulta
 - **Lo clínico vive aparte.** Ni la plataforma ni el titular por ser titular pueden leerlo. Hace falta rol
   médico y relación asistencial con esa paciente.
 - **Alojamiento recomendado:** Supabase Pro en San Pablo para base, acceso y archivos, más una API propia en
-  Fly.io en la misma ciudad. Entre **USD 32 y 38 por mes** estimados, sin impuestos.
+  Fly.io en la misma ciudad. Entre **USD 32 y 38 por mes** estimados, sin impuestos. Hay una propuesta
+  posterior con Cloud Run, sin confirmar: [04](04-backend-y-alojamiento.md).
 - **El primer piloto usa solo agenda y pacientes.** Historia y fotos quedan diseñadas y se agregan después sin
   rehacer lo anterior.
 
@@ -23,7 +27,9 @@ Es diseño: no hay servicios creados ni código de producción. Precios consulta
 | [02 · Roles y permisos](02-roles-y-permisos.md) | Matriz por acción y dónde se controla |
 | [03 · API](03-api.md) | Reglas comunes; el contrato está en [openapi.yaml](openapi.yaml) y coincide con lo que usa la demo |
 | [04 · Backend y alojamiento](04-backend-y-alojamiento.md) | Opciones, costos, respaldo y recomendación |
-| [sql/](sql/) | Esquema de referencia y pruebas ejecutables |
+| [Desarrollo](desarrollo.md) | Cómo correrla, probarla y qué falta antes de usarla con datos reales |
+| [server/migrations/](../../server/migrations) | Esquema real de la entrega A |
+| [sql/](sql/) | Diseño de las entregas siguientes y pruebas de la base |
 
 ## Entregas
 
@@ -41,7 +47,7 @@ usarlo con turnos reales.
 
 | Decisión | Quién | Propuesta incluida en el diseño |
 |---|---|---|
-| Proveedor y presupuesto | Juan | Supabase + Fly.io |
+| Proveedor y presupuesto | Juan | Supabase + Cloud Run (antes, Fly.io) y fotos en R2 |
 | Cuánta información se acepta perder ante una falla | Juan | Hasta 1 hora, con copia propia cada hora |
 | Acceso clínico entre profesionales | Médica titular | Cada una ve a quienes atiende; habilitarse sin turno o compartir exige un motivo |
 | Perfil «Ampliado» de Google | Juan | No incluirlo: muestra tratamiento y teléfono. Se puede agregar después |

@@ -8,7 +8,7 @@ export const CORVERA: Organization = {
   currency: 'BOB',
   locale: 'es-BO',
   status: 'active',
-  modules: ['google_calendar', 'icloud_calendar'],
+  modules: ['google_calendar', 'icloud_calendar', 'follow_ups', 'clinical'],
   branding: {
     displayName: 'Consultorios Corvera',
     tagline: 'Medicina estética',

@@ -1,8 +1,9 @@
-import { Text } from '@mantine/core'
+import { Button, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { hasPlatformPermission } from '@/core/auth/permissions'
 import { useSession } from '@/core/auth/SessionProvider'
 import { request } from '@/core/http/client'
+import { IS_DEMO } from '@/core/mode'
 import type { Organization } from '@/core/organization/types'
 import { Page, Section } from '@/shared/Page'
 import { ErrorState, LoadingState, NoAccessState } from '@/shared/states'
@@ -11,7 +12,7 @@ import classes from './centered.module.css'
 
 /** Administrar la plataforma no da acceso a turnos, pacientes ni historias. */
 export function PlatformPage() {
-  const { session } = useSession()
+  const { session, signOut } = useSession()
   const allowed = hasPlatformPermission(session?.user.platformRole, 'platform.organizations.manage')
   const { data, error, refetch } = useQuery({
     queryKey: ['platform', 'organizations'],
@@ -44,9 +45,15 @@ export function PlatformPage() {
       ) : (
         <NoAccessState />
       )}
-      <Section title="Probar con otro rol">
-        <AccountList />
-      </Section>
+      {IS_DEMO ? (
+        <Section title="Probar con otro rol">
+          <AccountList />
+        </Section>
+      ) : (
+        <Button variant="subtle" onClick={signOut}>
+          Salir
+        </Button>
+      )}
     </main>
   )
 }

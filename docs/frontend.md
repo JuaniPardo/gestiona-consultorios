@@ -11,7 +11,7 @@
 | `src/mocks` | API simulada: base local, datos de ejemplo y handlers |
 
 Los módulos pueden usar `core` y `shared`. Nada fuera de `mocks` importa de `mocks`, salvo `core/http/transport.ts`, que
-elige entre la API simulada y la real.
+elige entre la API simulada y la real, y `server/src/seed.ts`, que carga los mismos ejemplos.
 
 ## De la pantalla a los datos
 
@@ -26,7 +26,11 @@ demo simula distinto está en `docs/backend/03-api.md`.
 ## Reglas que conviene no romper
 
 - **Fechas.** Los turnos viajan en UTC. Mostrar y calcular siempre con `organization.timezone` y `core/time.ts`.
-- **Permisos.** `useOrganization().can('…')` para mostrar; `authorize()` en cada handler para decidir.
+- **Permisos.** `useOrganization().can('…')` para mostrar; `authorize()` en cada handler para decidir. Suma rol y módulo
+  encendido (`canIn`).
+- **Dos versiones.** La demo es la compilación normal. Con `VITE_API_MODE=http` (`npm run build:app`) se usa la API real y no se
+  incluye la simulada. Lo que solo existe en la demo se muestra con `IS_DEMO`.
+- **Reglas compartidas.** `modules/*/domain` y `schemas` los usan también la API simulada y la real. Un cambio ahí vale para ambas.
 - **Caché.** Toda clave empieza con `orgKeys`, así nada se mezcla entre organizaciones.
 - **Altas.** Generar la clave de idempotencia al abrir el formulario y repetirla en cada reintento. Ante un corte
   (`network`) bloquear los campos y ofrecer solo «Reintentar»: la misma clave con otros datos se rechaza.

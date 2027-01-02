@@ -31,7 +31,8 @@ export interface Appointment {
   /** Cuándo se anotó la seña, no cuándo se pagó. */
   depositRecordedAt?: Instant
   attention: AttentionStatus
-  sync: SyncStatus
+  /** Ausente si la organización no tiene Google conectado. */
+  sync?: SyncStatus
   /** Aumenta en cada cambio. Se envía al editar para no pisar cambios ajenos. */
   version: number
   createdAt: Instant

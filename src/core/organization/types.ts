@@ -1,6 +1,6 @@
 import type { LocalTime } from '../time'
 
-export type ModuleKey = 'google_calendar' | 'icloud_calendar' | 'whatsapp' | 'follow_ups'
+export type ModuleKey = 'google_calendar' | 'icloud_calendar' | 'whatsapp' | 'follow_ups' | 'clinical'
 
 /** Marca por organización. Todo campo ausente cae en el tema neutro. */
 export interface Branding {

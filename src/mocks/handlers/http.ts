@@ -1,33 +1,13 @@
 import type { EntityTable } from 'dexie'
 import { HttpResponse, type StrictRequest, type DefaultBodyType } from 'msw'
 import type { z } from 'zod'
-import { hasPermission, type Permission } from '@/core/auth/permissions'
+import { canIn, type Permission } from '@/core/auth/permissions'
 import type { User } from '@/core/auth/types'
-import type { ApiErrorBody, ApiErrorCode } from '@/core/http/client'
+import { HttpProblem, permissionDenied, PROBLEM_STATUS } from '@/core/http/problem'
 import type { Organization } from '@/core/organization/types'
 import { db, getSettings, type MembershipRow } from '../db'
 
-const STATUS: Record<ApiErrorCode, number> = {
-  validation: 422,
-  unauthenticated: 401,
-  permission_denied: 403,
-  not_found: 404,
-  slot_taken: 409,
-  availability_warning: 409,
-  version_mismatch: 412,
-  possible_duplicate: 409,
-  provider_unavailable: 503,
-  server_error: 500,
-  network: 503,
-}
-
-export class HttpProblem extends Error {
-  readonly body: ApiErrorBody
-  constructor(code: ApiErrorCode, message: string, details?: unknown) {
-    super(message)
-    this.body = { code, message, details }
-  }
-}
+export { HttpProblem }
 
 type Req = StrictRequest<DefaultBodyType>
 
@@ -37,7 +17,7 @@ export async function respond(operation: () => Promise<unknown>, status = 200) {
     const result = await operation()
     return result === undefined ? new HttpResponse(null, { status: 204 }) : HttpResponse.json(result as object, { status })
   } catch (error) {
-    if (error instanceof HttpProblem) return HttpResponse.json(error.body, { status: STATUS[error.body.code] })
+    if (error instanceof HttpProblem) return HttpResponse.json(error.body, { status: PROBLEM_STATUS[error.body.code] })
     console.error('[api simulada]', error)
     return HttpResponse.json({ code: 'server_error', message: 'Algo falló. Probá de nuevo.' }, { status: 500 })
   }
@@ -85,8 +65,8 @@ export async function authorize(request: Req, orgId: unknown, permission: Permis
     db.memberships.get([user.id, organizationId]),
     db.organizations.get(organizationId),
   ])
-  if (!membership || organization?.status !== 'active' || !hasPermission(membership.roles, permission)) {
-    throw new HttpProblem('permission_denied', 'No tenés permiso para ver o hacer esto')
+  if (!membership || organization?.status !== 'active' || !canIn(organization, membership.roles, permission)) {
+    throw permissionDenied()
   }
   return { user, organization, membership }
 }

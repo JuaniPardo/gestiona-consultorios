@@ -1,6 +1,7 @@
 import { http } from 'msw'
 import { newId } from '@/core/ids'
 import { nowInstant } from '@/core/time'
+import { assertPatientChange } from '@/modules/agenda/domain/changes'
 import type { Appointment } from '@/modules/agenda/types'
 import { looksLikeBlock, searchSimilar, suggest } from '@/modules/reconciliation/domain/suggest'
 import { aliasesSchema, classificationSchema, completionSchema, unlinkSchema } from '@/modules/reconciliation/schemas'
@@ -12,7 +13,7 @@ import type {
 import type { Patient } from '@/modules/patients/types'
 import { db } from '../db'
 import { applyToGoogle, googleIdFor } from '../google'
-import { appointmentsIn, assertPatientChange, assertService, calendarFor, sameDayAppointments, SIMULATED_SYNC_MS, toView, toViews } from './agenda'
+import { appointmentsIn, assertService, calendarFor, sameDayAppointments, SIMULATED_SYNC_MS, toView, toViews } from './agenda'
 import { authorize, exclusive, HttpProblem, parseBody, respond, respondWrite, type Access } from './http'
 import { findPatient } from './patients'
 

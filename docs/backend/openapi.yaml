@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: API de consultorios
-  version: 0.2.0
+  version: 0.3.0
   license:
     name: MIT
     identifier: MIT
@@ -29,6 +29,87 @@ tags:
   - name: Fotografías
     description: Entrega B
 paths:
+  /auth/login:
+    post:
+      tags:
+        - Sesión
+      operationId: login
+      summary: Ingresar con correo y contraseña
+      description: Devuelve un ingreso corto y guarda en una cookie HttpOnly lo que permite renovarlo. Una cuenta sin alta
+        en la aplicación, o suspendida, recibe 403.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - token
+                  - session
+                properties:
+                  token:
+                    type: string
+                  session:
+                    $ref: "#/components/schemas/Session"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "429":
+          $ref: "#/components/responses/TooManyAttempts"
+        "503":
+          $ref: "#/components/responses/ProviderUnavailable"
+  /auth/refresh:
+    post:
+      tags:
+        - Sesión
+      operationId: refreshLogin
+      summary: Renovar el ingreso con la cookie
+      security: []
+      responses:
+        "200":
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - token
+                properties:
+                  token:
+                    type: string
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "503":
+          $ref: "#/components/responses/ProviderUnavailable"
+  /auth/logout:
+    post:
+      tags:
+        - Sesión
+      operationId: logout
+      summary: Cerrar esta sesión
+      security: []
+      responses:
+        "204":
+          description: Hecho, sin contenido
   /session:
     get:
       tags:
@@ -1610,6 +1691,18 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Problem"
+    TooManyAttempts:
+      description: Demasiados intentos de ingreso (too_many_attempts)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    ProviderUnavailable:
+      description: El proveedor de identidad no responde (provider_unavailable)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     Forbidden:
       description: "Sin permiso, u organización ajena o inexistente: no se distinguen (permission_denied)"
       content:
@@ -1786,6 +1879,7 @@ components:
           $ref: "#/components/schemas/Instant"
         sync:
           $ref: "#/components/schemas/SyncStatus"
+          description: Ausente si la organización no tiene Google conectado.
         updatedAt:
           $ref: "#/components/schemas/Instant"
         version:
@@ -1804,7 +1898,6 @@ components:
         - originalText
         - professionalId
         - start
-        - sync
         - updatedAt
         - version
       type: object
@@ -2844,6 +2937,7 @@ components:
         - icloud_calendar
         - whatsapp
         - follow_ups
+        - clinical
       type: string
     NoCareRelationshipDetails:
       description: "`details` de un `permission_denied` cuando el rol alcanza pero falta la relación asistencial."
@@ -3547,7 +3641,6 @@ components:
         - professionalId
         - start
         - suggestion
-        - sync
         - updatedAt
         - version
       type: object
@@ -4670,6 +4763,7 @@ components:
             - version_mismatch
             - possible_duplicate
             - provider_unavailable
+            - too_many_attempts
             - server_error
         message:
           type: string

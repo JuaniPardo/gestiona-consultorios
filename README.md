@@ -1,8 +1,8 @@
 # gestiona-consultorios
 
-App web multi-organización para gestionar consultorios de medicina estética. Este repositorio contiene, por ahora, una
-**demostración con datos ficticios**: no tiene servidor y guarda todo en el navegador donde se abre. No cargues datos
-reales.
+App web multi-organización para gestionar consultorios de medicina estética. Contiene una **demostración con datos
+ficticios**, que guarda todo en el navegador donde se abre, y una **API en construcción** para compartir los mismos datos
+entre equipos. Ninguna de las dos está lista para datos reales.
 
 ## Probarla
 
@@ -19,4 +19,5 @@ Abrí la dirección que aparece y elegí una cuenta. En «Más» podés cambiar 
 | `npm test` | Reglas y API simulada |
 | `npm run build` · `npm run preview` | Versión de producción |
 
-La estructura y las convenciones están en [docs/frontend.md](docs/frontend.md).
+La estructura y las convenciones están en [docs/frontend.md](docs/frontend.md). Para correr la API, ver
+[docs/backend/desarrollo.md](docs/backend/desarrollo.md).

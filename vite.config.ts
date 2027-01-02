@@ -5,12 +5,18 @@ import { defineConfig } from 'vitest/config'
 
 // VITE_BASE permite publicar en una subcarpeta (por ejemplo, GitHub Pages).
 const base = process.env.VITE_BASE ?? '/'
+// Sin esta variable se compila la demo, que no necesita servidor.
+const isDemo = process.env.VITE_API_MODE !== 'http'
+const proxy = isDemo ? undefined : { '/api': process.env.API_URL ?? 'http://localhost:8787' }
 
 export default defineConfig({
   base,
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  server: { proxy },
+  preview: { proxy },
   plugins: [
     react(),
+    !isDemo && { name: 'titulo', transformIndexHtml: (html: string) => html.replace(' · Demo', '') },
     VitePWA({
       // «prompt»: una versión nueva nunca recarga la pantalla en medio de una reserva.
       registerType: 'prompt',
@@ -21,9 +27,9 @@ export default defineConfig({
         globIgnores: ['**/*{cyrillic,greek,vietnamese}*'],
       },
       manifest: {
-        name: 'Consultorios Corvera (demo)',
+        name: isDemo ? 'Consultorios Corvera (demo)' : 'Consultorios Corvera',
         short_name: 'Corvera',
-        description: 'Demostración con datos ficticios',
+        description: isDemo ? 'Demostración con datos ficticios' : 'Agenda y pacientes',
         lang: 'es',
         start_url: base,
         scope: base,

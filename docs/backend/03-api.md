@@ -1,6 +1,6 @@
 # 03 · API
 
-El contrato está en [openapi.yaml](openapi.yaml) (OpenAPI 3.1) y describe **las 52 operaciones que ya usa la aplicación**.
+El contrato está en [openapi.yaml](openapi.yaml) (OpenAPI 3.1) y describe **las 55 operaciones que usa la aplicación**.
 Con `VITE_API_MODE=http`, la app deja la API simulada y llama a la real sin cambiar pantallas.
 
 **Comprobado el 2 de enero de 2027.** Se compararon con el contrato 428 pedidos y respuestas de la API simulada: los
@@ -10,11 +10,11 @@ esos cambian, hay que actualizar el contrato.
 
 ## Operaciones
 
-Salvo las dos primeras, todas empiezan con `/api/v1/organizations/{orgId}`.
+Salvo las de sesión, todas empiezan con `/api/v1/organizations/{orgId}`.
 
 | Grupo | Operaciones | Entrega |
 |---|---|---|
-| Sesión | `GET /session`, `GET /platform/organizations` | A |
+| Sesión | `POST /auth/login`, `/auth/refresh` y `/auth/logout`, `GET /session`, `GET /platform/organizations` | A |
 | Agenda | Turnos, disponibilidad y otros calendarios | A |
 | Completar turnos | `reconciliation`, `complete`, `unlink`, clasificar eventos | A |
 | Pacientes y catálogo | Buscar, alta, ficha, servicios y abreviaturas | A |
@@ -55,10 +55,11 @@ da error. Se conserva 24 horas. Empezar y cerrar una consulta no la necesitan: r
 
 | Tema | Demo | API real |
 |---|---|---|
-| Acceso | Se elige una cuenta, con `POST /session` | Proveedor de identidad; `/demo/*` no existe |
+| Acceso | Se elige una cuenta, con `POST /session` | Correo y contraseña, con `POST /auth/login`; `/demo/*` no existe |
 | Fotos | Envía un número de ilustración en JSON | Recibe el archivo como `multipart/form-data` |
 | Google | Se sincroniza sola a los pocos segundos | Trabajo de fondo, con error y conflicto posibles |
-| Sin Google conectado | Todo turno pasa por «pendiente» y «al día» | Por definir: el contrato no tiene un estado «sin conexión» |
+| Sin Google conectado | Todo turno pasa por «pendiente» y «al día» | `sync` no viene y la pantalla no menciona a Google |
+| Historia y pendientes | Siempre disponibles | Requieren los módulos `clinical` y `follow_ups`. Hoy ninguna institución los tiene y las pantallas se ocultan |
 
 ## Datos que no salen
 

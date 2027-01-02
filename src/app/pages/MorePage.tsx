@@ -2,6 +2,7 @@ import { Button, Checkbox, Radio, Stack, Text } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { useState } from 'react'
 import { useOrganization, useSession } from '@/core/auth/SessionProvider'
+import { IS_DEMO } from '@/core/mode'
 import { TemplatesSheet } from '@/modules/clinical/consultation/TemplatesSheet'
 import { Page, Section } from '@/shared/Page'
 import { AccountList } from '../AccountList'
@@ -11,11 +12,7 @@ const FAMILY_SOURCE = 'cal_family'
 
 export function MorePage() {
   const { signOut } = useSession()
-  const { data: settings } = useDemoSettings()
-  const update = useUpdateDemoSettings()
-  const reset = useResetDemo()
   const { can } = useOrganization()
-  const [confirming, setConfirming] = useState(false)
   const [templatesOpen, setTemplatesOpen] = useState(false)
 
   return (
@@ -29,6 +26,23 @@ export function MorePage() {
         </Section>
       )}
 
+      {IS_DEMO && <DemoControls />}
+
+      <Button variant="subtle" onClick={signOut}>
+        Salir
+      </Button>
+    </Page>
+  )
+}
+
+/** Cambiar de rol, ensayar fallas y restablecer: solo existen en la demo. */
+function DemoControls() {
+  const { data: settings } = useDemoSettings()
+  const update = useUpdateDemoSettings()
+  const reset = useResetDemo()
+  const [confirming, setConfirming] = useState(false)
+  return (
+    <>
       <Section title="Probar con otro rol" description="Cada cuenta ve solo lo que su rol permite.">
         <AccountList />
       </Section>
@@ -82,10 +96,6 @@ export function MorePage() {
           </Button>
         )}
       </Section>
-
-      <Button variant="subtle" onClick={signOut}>
-        Salir
-      </Button>
-    </Page>
+    </>
   )
 }

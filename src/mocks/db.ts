@@ -139,6 +139,14 @@ export class DemoDatabase extends Dexie {
       photoCopies: 'id, [organizationId+patientId]',
       captureLinks: 'id, [organizationId+professionalId]',
     })
+    // La historia y los pendientes pasan a ser módulos. Conserva lo que ya se haya probado.
+    this.version(6)
+      .stores({})
+      .upgrade((tx) =>
+        tx.table<Organization>('organizations').toCollection().modify((o) => {
+          o.modules = [...new Set([...o.modules, 'follow_ups' as const, 'clinical' as const])]
+        }),
+      )
   }
 }
 

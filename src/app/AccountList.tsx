@@ -21,7 +21,7 @@ export function AccountList() {
           <UnstyledButton
             className={classes.account}
             aria-current={session?.user.id === account.userId || undefined}
-            onClick={async () => void navigate(homePath(await signIn(account.userId)))}
+            onClick={async () => void navigate(homePath(await signIn({ userId: account.userId })))}
           >
             <span>
               <strong>

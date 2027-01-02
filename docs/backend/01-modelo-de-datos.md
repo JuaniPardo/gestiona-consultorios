@@ -1,6 +1,6 @@
 # 01 · Modelo de datos
 
-El esquema completo está en [sql/](sql/). Este documento explica las decisiones.
+El esquema de la entrega A está en [server/migrations/](../../server/migrations); el de las siguientes, en [sql/](sql/). Este documento explica las decisiones.
 
 ```mermaid
 erDiagram
@@ -129,6 +129,6 @@ Está en [04-propuesto-sin-validar.sql](sql/04-propuesto-sin-validar.sql), apart
 
 ## Cómo probarlo
 
-`sql/probar.sh` crea una base temporal, aplica los archivos, ejecuta 68 comprobaciones y la borra. Requiere un
+`sql/probar.sh` crea una base temporal, aplica las migraciones y el diseño pendiente, ejecuta 68 comprobaciones y la borra. Requiere un
 PostgreSQL 16 **local de prueba** con `psql` y un superusuario. Se ejecutó completo en PostgreSQL 16; falta repetirlo
-en el proveedor elegido y probar pedidos simultáneos y volumen.
+en el proveedor elegido y probar volumen. Los pedidos simultáneos se prueban en `server/test`.
