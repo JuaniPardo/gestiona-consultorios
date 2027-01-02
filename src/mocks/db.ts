@@ -148,10 +148,10 @@ export class DemoDatabase extends Dexie {
           o.modules = [...new Set([...o.modules, 'follow_ups' as const, 'clinical' as const])]
         }),
       )
-    // Logos de Corvera, sin borrar lo que ya se haya probado.
+    // Nombre y logos de la Dra. Corvera, sin borrar lo que ya se haya probado.
     this.version(7)
       .stores({})
-      .upgrade((tx) => tx.table<Organization>('organizations').update(CORVERA.id, { branding: CORVERA.branding }))
+      .upgrade((tx) => tx.table<Organization>('organizations').update(CORVERA.id, { name: CORVERA.name, branding: CORVERA.branding }))
   }
 }
 

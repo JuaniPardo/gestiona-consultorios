@@ -27,7 +27,7 @@ export default defineConfig({
         globIgnores: ['**/*{cyrillic,greek,vietnamese}*'],
       },
       manifest: {
-        name: isDemo ? 'Consultorios Corvera (demo)' : 'Consultorios Corvera',
+        name: isDemo ? 'Dra. Patricia Corvera (demo)' : 'Dra. Patricia Corvera',
         short_name: 'Corvera',
         description: isDemo ? 'Demostración con datos ficticios' : 'Agenda y pacientes',
         lang: 'es',

@@ -7,7 +7,7 @@ import { BrandMark } from './BrandMark'
 
 it('muestra el logo de la institución y, sin logo, solo su nombre', () => {
   const { container, rerender } = render(<BrandMark branding={CORVERA.branding} onDark />)
-  expect(screen.getByRole('img', { name: 'Consultorios Corvera' })).toHaveAttribute('src', '/brands/corvera/logo-fondo-oscuro.png')
+  expect(screen.getByRole('img', { name: 'Dra. Patricia Corvera' })).toHaveAttribute('src', '/brands/corvera/logo-fondo-oscuro.png')
   rerender(<BrandMark branding={resolveBranding({ displayName: 'Otra', monogram: 'O' })} onDark />)
   expect(container.querySelector('img')).toBeNull()
   expect(screen.getByText('Otra')).toBeInTheDocument()

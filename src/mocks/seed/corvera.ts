@@ -3,16 +3,16 @@ import type { Organization, WorkingHours } from '@/core/organization/types'
 export const CORVERA: Organization = {
   id: 'org_corvera',
   slug: 'corvera',
-  name: 'Consultorios Corvera',
+  name: 'Dra. Patricia Corvera',
   timezone: 'America/La_Paz',
   currency: 'BOB',
   locale: 'es-BO',
   status: 'active',
   modules: ['google_calendar', 'icloud_calendar', 'follow_ups', 'clinical'],
   branding: {
-    displayName: 'Consultorios Corvera',
+    displayName: 'Dra. Patricia Corvera',
     tagline: 'Medicina estética',
-    monogram: 'C',
+    monogram: 'PC',
     assets: {
       logoOnDark: 'brands/corvera/logo-fondo-oscuro.png',
       isotypeOnDark: 'brands/corvera/isotipo-fondo-oscuro.png',
